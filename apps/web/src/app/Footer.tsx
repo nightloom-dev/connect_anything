@@ -89,7 +89,12 @@ export function Footer() {
           </Column>
         </div>
         <div className="mt-10 flex flex-col gap-1.5 border-t border-text pt-4 font-mono text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Connect Anything</p>
+          <p>
+            © {new Date().getFullYear()} Connect Anything · Made by{' '}
+            <a href="https://nightloom-dev.com" target="_blank" rel="noreferrer" className={link}>
+              Nightloom Development
+            </a>
+          </p>
           <p>Built on Aurora Intents Connect</p>
         </div>
       </div>
