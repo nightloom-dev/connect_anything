@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { LegacyIdlError, listInstructions, loadIdl, parseIdl, type Idl } from '@connect-anything/core';
+import { LegacyIdlError, listInstructions, loadIdl, parseIdl, skippedInstructions, type Idl } from '@connect-anything/core';
 import type { Obligation as RescuePosition, ObligationRow } from '@connect-anything/kamino-rescue';
 import type { Position } from '@kamino-finance/klend-sdk';
 import {
@@ -112,7 +112,7 @@ async function toIdlResponse(load: () => Promise<Idl>, failed: HttpError) {
   }
   try {
     requirePubkey(idl.address);
-    return { idl, instructions: listInstructions(idl) };
+    return { idl, instructions: listInstructions(idl), unsupported: skippedInstructions(idl) };
   } catch {
     throw new HttpError(422, 'This IDL is malformed: its address or an instruction cannot be read', { upload: true });
   }

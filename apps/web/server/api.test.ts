@@ -154,6 +154,16 @@ test('POST /api/idl/parse reads a file', async () => {
   assert.equal(retargeted.body.idl.address, PUMP_AMM);
 });
 
+test('POST /api/idl/parse lists the instructions a converter skipped, and only the well-formed entries', async () => {
+  const base = await app();
+  const skipped = [{ instruction: 'batch', reason: 'array that runs to the end of the data' }];
+  const listed = await post(base, '/api/idl/parse', { ...KLEND_IDL, unsupported: [...skipped, { instruction: 1, reason: 'x' }, null, 'x'] });
+  assert.equal(listed.status, 200);
+  assert.deepEqual(listed.body.unsupported, skipped);
+  assert.deepEqual((await post(base, '/api/idl/parse', KLEND_IDL)).body.unsupported, []);
+  assert.deepEqual((await post(base, '/api/idl/parse', { ...KLEND_IDL, unsupported: 'none' })).body.unsupported, []);
+});
+
 test('POST /api/idl/parse refuses what is not a modern IDL', async () => {
   const base = await app();
   const legacy = await post(base, '/api/idl/parse', { name: 'old', instructions: [{ name: 'a', accounts: [], args: [] }] });

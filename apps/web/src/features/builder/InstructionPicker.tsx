@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
-import { Address, Badge, Button, Combobox, cn } from '../../ui/index.ts';
+import { Address, Badge, Button, Combobox, Disclosure, cn } from '../../ui/index.ts';
 import { breakable } from './breakable.tsx';
 
 /** One instruction of the IDL, with what Connect would refuse about it, worked out once for the whole list. */
@@ -88,5 +88,21 @@ export function InstructionRow({ option }: { option: InstructionOption }) {
       </span>
       {option.docs && <span className="truncate text-xs text-muted">{option.docs}</span>}
     </span>
+  );
+}
+
+/** What the IDL's converter left out of the list, and why, folded away: names to look for, nothing to act on. */
+export function SkippedInstructions({ skipped }: { skipped: { instruction: string; reason: string }[] }) {
+  if (!skipped.length) return null;
+  return (
+    <Disclosure title={`${plural(skipped.length, 'instruction')} ${skipped.length === 1 ? 'is' : 'are'} not supported yet`} panelClassName="text-sm text-muted">
+      <ul className="flex flex-col gap-1.5">
+        {skipped.map(({ instruction, reason }, index) => (
+          <li key={index} className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="font-mono text-[13px] text-text">{breakable(instruction)}</span>: {reason}
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
   );
 }
