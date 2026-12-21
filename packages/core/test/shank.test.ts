@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { BorshInstructionCoder } from '@coral-xyz/anchor';
+import { Keypair } from '@solana/web3.js';
+import { buildInstruction, isShankIdl, parseIdl, shankToAnchor } from '../src/index.ts';
+import { flatten } from '../src/idl.ts';
+import { recordedInstructions } from './recorded.ts';
+
+delete process.env.SIM_URL;
+
+const METADATA_PROGRAM = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s';
+// metaplex-foundation/mpl-token-metadata, idls/token_metadata.json (Apache-2.0), as Shank wrote it.
+const SHANK = JSON.parse(readFileSync(new URL('fixtures/token_metadata.shank.json', import.meta.url), 'utf8'));
+// Successful mainnet transactions, each with a top-level Token Metadata instruction of the kind in its name.
+const RECORDED = ['create_metadata_account_v3'];
+
+const recorded = (kind: string) => recordedInstructions(`token_metadata-${kind}`).find(ix => ix.programId === METADATA_PROGRAM)!;
+
+test('parseIdl reads a Shank IDL locally, with its own discriminants and the converter names', async () => {
+  assert.ok(isShankIdl(SHANK));
+  const idl = await parseIdl(SHANK); // no SIM_URL: a Shank IDL never goes to the converter
+  assert.equal(idl.address, METADATA_PROGRAM);
+  const ix = idl.instructions.find(i => i.name === 'create_metadata_account_v3')!;
+  assert.deepEqual(ix.discriminator, [33]);
+  assert.deepEqual(ix.args.map(a => a.name), ['create_metadata_account_args_v3']);
+  const accounts = flatten(ix.accounts).map(({ account }) => [account.name, account.writable, account.signer, account.optional]);
+  assert.deepEqual(accounts[0], ['metadata', true, false, false]);
+  assert.deepEqual(accounts[2], ['mint_authority', false, true, false]);
+  // Legacy optional accounts strategy: rent is left out when absent, so it is required here.
+  assert.deepEqual(accounts[6], ['rent', false, false, false]);
+  // Without the legacy strategy an optional account is an Anchor optional account.
+  const create = idl.instructions.find(i => i.name === 'create')!;
+  assert.ok(flatten(create.accounts).some(({ account }) => account.optional));
+
+  const fork = Keypair.generate().publicKey.toBase58();
+  assert.equal((await parseIdl(JSON.stringify(SHANK), { programId: fork })).address, fork);
+});
+
+for (const kind of RECORDED) {
+  test(`mainnet ${kind}: decode the real data and build it again byte for byte`, () => {
+    const { idl } = shankToAnchor(SHANK);
+    const real = recorded(kind);
+    const decoded = new BorshInstructionCoder(idl).decode(real.data);
+    assert.equal(decoded?.name, kind);
+    const ix = idl.instructions.find(i => i.name === kind)!;
+    const names = flatten(ix.accounts);
+    // With the legacy optional accounts strategy a transaction leaves absent trailing accounts out. The converted IDL
+    // asks for all of them, so those must be exactly the Shank-optional ones; anything stands in for them here.
+    const shankIx = SHANK.instructions.find((i: any) => i.discriminant.value === real.data[0]);
+    const leftOut = names.slice(real.accounts.length);
+    assert.ok(leftOut.every((_, i) => shankIx.legacyOptionalAccountsStrategy && shankIx.accounts[real.accounts.length + i].isOptional), 'one account per IDL account, in order');
+    const accounts = [...real.accounts, ...leftOut.map(() => ({ pubkey: Keypair.generate().publicKey.toBase58(), isSigner: false, isWritable: false }))];
+    names.slice(0, real.accounts.length).forEach(({ path, account }, i) => {
+      const absent = real.accounts[i].pubkey === METADATA_PROGRAM; // an optional account left empty
+      if (account.signer && !absent) assert.ok(real.accounts[i].isSigner, `${path} signs`);
+      if (account.writable && !absent) assert.ok(real.accounts[i].isWritable, `${path} is writable`);
+    });
+    const built = buildInstruction(idl, kind, decoded!.data as Record<string, unknown>, accounts);
+    assert.equal(built.programId.toBase58(), METADATA_PROGRAM);
+    assert.equal(built.data.toString('hex'), real.data.toString('hex'));
+    assert.deepEqual(built.keys.map(k => k.pubkey.toBase58()), accounts.map(a => a.pubkey));
+  });
+}
+
+test('an instruction without exact Borsh bytes is left out and listed: a real Transfer with a hashMap argument', () => {
+  const { idl, unsupported } = shankToAnchor(SHANK);
+  const real = recorded('transfer');
+  assert.equal(real.data[0], 49);
+  assert.equal(new BorshInstructionCoder(idl).decode(real.data), null);
+  assert.ok(!idl.instructions.some(i => i.name === 'transfer'));
+  const entry = unsupported.find(u => u.instruction === 'Transfer');
+  assert.match(entry!.reason, /hashMap/);
+  assert.deepEqual(unsupported.map(u => u.instruction).sort(), ['Delegate', 'Lock', 'Mint', 'Transfer', 'Unlock', 'Update', 'Use']);
+});
+
+test('a Shank IDL needs a program id, and a discriminant or type it cannot write exactly is refused', () => {
+  const { metadata, ...noAddress } = SHANK;
+  assert.throws(() => shankToAnchor({ ...noAddress, metadata: { origin: 'shank' } }), /metadata\.address/);
+  const odd = {
+    ...SHANK,
+    instructions: [
+      { name: 'Wide', discriminant: { type: 'u64', value: 1 }, accounts: [], args: [] },
+      { name: 'Pair', discriminant: { type: 'u8', value: 2 }, accounts: [], args: [{ name: 'pair', type: { tuple: ['u8', 'u8'] } }] },
+      { name: 'Two', discriminant: { type: 'u16', value: 258 }, accounts: [], args: [] },
+    ],
+  };
+  const { idl, unsupported } = shankToAnchor(odd);
+  assert.deepEqual(unsupported.map(u => u.instruction), ['Wide', 'Pair']);
+  assert.deepEqual(idl.instructions[0].discriminator, [2, 1]);
+});

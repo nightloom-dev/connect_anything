@@ -64,6 +64,9 @@ two build on Aurora's SDK and on Connect itself.
 1. **IDL.** The app reads the program's Anchor IDL account on chain, or takes an uploaded IDL file. It reads the 0.30+
    format directly. A legacy (pre-0.30) IDL, such as klend's on-chain one, goes through Anchor's own converter in the
    simulator service.
+   A Shank IDL (Metaplex), such as Token Metadata's, is converted locally, keeping its one-byte discriminants. An
+   instruction whose arguments have no exact Anchor equivalent (a `HashMap`, a tuple) is left out and listed with the
+   reason; Token Metadata's 51 other instructions are read, and real mainnet ones are rebuilt byte for byte in the tests.
 2. **Form.** Each argument of the chosen instruction becomes a typed field: integers, floats, booleans, public keys,
    strings, bytes, options, vectors, arrays, structs and enums. Anchor's `BorshCoder` encodes the instruction data.
 3. **Accounts.** The resolver fills in what it can. The signer becomes the user's intermediary. PDAs are derived from the
