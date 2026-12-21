@@ -28,7 +28,9 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
   const address = programId ?? shank.metadata?.address;
   if (typeof address !== 'string' || !address) throw new Error('This Shank IDL has no metadata.address: pass the program id');
 
-  const definitions = new Map<string, Json>((shank.types ?? []).map((t: Json) => [t.name, t]));
+  // Account structs are types an argument can name too, as Anchor's legacy converter reads them; on a name in both,
+  // the one under types wins.
+  const definitions = new Map<string, Json>([...(shank.accounts ?? []), ...(shank.types ?? [])].map((t: Json) => [t.name, t]));
   // A defined type converts once; one that cannot keeps its reason for every instruction that reaches it.
   const done = new Map<string, Json | Skip>();
 

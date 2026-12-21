@@ -151,3 +151,18 @@ test('mutually recursive types: one that fails takes every type and instruction 
   new BorshCoder(idl); // builds every type layout, and B pointing at a dropped A made it throw
   assert.equal(buildInstruction(idl, 'uses_c', { arg: { x: 7 } }, []).data.toString('hex'), '0307');
 });
+
+test('an argument can name an account struct, and a type of the same name wins over it', () => {
+  const config = (field: string) => ({ name: 'Config', type: { kind: 'struct', fields: [{ name: field, type: 'u16' }] } });
+  const idl = (types: unknown[]) =>
+    shankToAnchor({
+      ...SHANK,
+      instructions: [{ name: 'SetConfig', discriminant: { type: 'u8', value: 9 }, accounts: [], args: [{ name: 'config', type: { defined: 'Config' } }] }],
+      accounts: [config('fromAccount')],
+      types,
+    });
+  const fromAccount = idl([]);
+  assert.deepEqual(fromAccount.unsupported, []);
+  assert.equal(buildInstruction(fromAccount.idl, 'set_config', { config: { from_account: 258 } }, []).data.toString('hex'), '090201');
+  assert.deepEqual(idl([config('fromType')]).idl.types![0].type, { kind: 'struct', fields: [{ name: 'from_type', docs: undefined, type: 'u16' }] });
+});
