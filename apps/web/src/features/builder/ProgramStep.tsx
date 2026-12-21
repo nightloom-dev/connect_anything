@@ -65,7 +65,7 @@ export function DropZone({ onFile, disabled = false, inputRef, over: forced = fa
             </>
           )}
         </span>
-        <span className="text-xs leading-5 text-muted">Anchor 0.30 or newer, as JSON. With a program ID above, the file is read as that program's.</span>
+        <span className="text-xs leading-5 text-muted">An Anchor, Codama or Shank IDL, as JSON. With a program ID above, the file is read as that program's.</span>
       </span>
       <input
         ref={inputRef}
