@@ -166,6 +166,11 @@ test('POST /api/idl/parse refuses what is not a modern IDL', async () => {
     assert.deepEqual([status, body.upload], [422, true], JSON.stringify(file));
   }
   assert.match((await post(base, '/api/idl/parse', {})).body.error, /^Not an Anchor IDL/);
+  const { metadata: { address, ...metadata }, ...shank } = coreFixture('token_metadata.shank.json');
+  const noProgramId = await post(base, '/api/idl/parse', { ...shank, metadata });
+  assert.deepEqual([noProgramId.status, noProgramId.body.upload], [422, true]);
+  assert.match(noProgramId.body.error, /no metadata\.address: pass the program id/);
+  assert.equal((await post(base, `/api/idl/parse?programId=${address}`, { ...shank, metadata })).body.idl.address, address);
   assert.equal((await post(base, '/api/idl/parse', 'x'.repeat(4 * 1024 * 1024 + 1))).status, 413);
 });
 

@@ -106,7 +106,7 @@ async function toIdlResponse(load: () => Promise<Idl>, failed: HttpError) {
     if (error instanceof LegacyIdlError) throw new HttpError(422, LEGACY_IDL, { legacy: true, upload: true });
     const message = error instanceof Error ? error.message : '';
     if (message.includes('no Anchor IDL account')) throw new HttpError(404, message, { upload: true });
-    if (message.startsWith('Not an Anchor IDL')) throw new HttpError(422, message, { upload: true });
+    if (message.startsWith('Not an Anchor IDL') || message.includes('no metadata.address')) throw new HttpError(422, message, { upload: true });
     logError('IDL', error);
     throw failed;
   }
