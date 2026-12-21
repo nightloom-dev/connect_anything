@@ -180,7 +180,9 @@ test('POST /api/idl/parse refuses what is not a modern IDL', async () => {
   const noProgramId = await post(base, '/api/idl/parse', { ...shank, metadata });
   assert.deepEqual([noProgramId.status, noProgramId.body.upload], [422, true]);
   assert.match(noProgramId.body.error, /no metadata\.address: pass the program id/);
-  assert.equal((await post(base, `/api/idl/parse?programId=${address}`, { ...shank, metadata })).body.idl.address, address);
+  const withProgramId = await post(base, `/api/idl/parse?programId=${address}`, { ...shank, metadata });
+  assert.equal(withProgramId.body.idl.address, address);
+  assert.ok(withProgramId.body.unsupported.some((u: { instruction: string }) => u.instruction === 'Transfer'));
   assert.equal((await post(base, '/api/idl/parse', 'x'.repeat(4 * 1024 * 1024 + 1))).status, 413);
 });
 

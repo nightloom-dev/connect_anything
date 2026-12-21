@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BorshCoder, BorshInstructionCoder } from '@coral-xyz/anchor';
 import { Keypair } from '@solana/web3.js';
-import { buildInstruction, isShankIdl, parseIdl, resolveAccounts, shankToAnchor } from '../src/index.ts';
+import { buildInstruction, isShankIdl, parseIdl, resolveAccounts, shankToAnchor, skippedInstructions } from '../src/index.ts';
 import { flatten } from '../src/idl.ts';
 import { recordedInstructions } from './recorded.ts';
 
@@ -41,6 +41,10 @@ test('parseIdl reads a Shank IDL locally, with its own discriminants and the con
   const create = idl.instructions.find(i => i.name === 'create')!;
   assert.ok(flatten(create.accounts).some(({ account }) => account.optional));
   assert.equal((create as { omit_unset_optional?: boolean }).omit_unset_optional, undefined);
+
+  // What it could not convert stays listed, for the builder to show.
+  assert.deepEqual(skippedInstructions(idl), shankToAnchor(SHANK).unsupported);
+  assert.ok(skippedInstructions(idl).some(u => u.instruction === 'Transfer'));
 
   const fork = Keypair.generate().publicKey.toBase58();
   assert.equal((await parseIdl(JSON.stringify(SHANK), { programId: fork })).address, fork);

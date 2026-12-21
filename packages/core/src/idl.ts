@@ -89,7 +89,10 @@ export async function parseIdl(json: unknown, options: ParseOptions = {}): Promi
   const parsed = asRawIdl(typeof json === 'string' ? JSON.parse(json) : json);
   if (isModern(parsed)) return (options.programId ? retarget(parsed, options.programId) : parsed) as unknown as Idl;
   // Shank instructions have their own discriminants, which Anchor's converter would replace: convert locally.
-  if (isShankIdl(parsed)) return shankToAnchor(parsed, options.programId).idl;
+  if (isShankIdl(parsed)) {
+    const { idl, unsupported } = shankToAnchor(parsed, options.programId);
+    return { ...idl, unsupported } as Idl; // what skippedInstructions reads
+  }
   const idl = options.programId ? withProgramId(parsed, options.programId) : parsed;
 
   const url = options.convertUrl ?? globalThis.process?.env?.SIM_URL;
