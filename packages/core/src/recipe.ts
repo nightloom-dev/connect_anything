@@ -2,7 +2,7 @@ import type { SolanaRecipe } from '@aurora-is-near/intents-connect';
 import type { Idl } from '@coral-xyz/anchor';
 import { PublicKey } from '@solana/web3.js';
 import type { Derived } from './accounts.ts';
-import { argFields, buildInstruction, findInstruction, flatten, type AccountInput } from './idl.ts';
+import { argFields, buildInstruction, findInstruction, flatten, wireAccounts, type AccountInput } from './idl.ts';
 
 export type RecipeStep = {
   idl: Idl;
@@ -101,7 +101,7 @@ export function toRecipeCode(steps: readonly RecipeStep[], meta: RecipeMeta): st
 
   const instructions = steps.map(step => {
     const data = dataCode(step, swaps); // first, because encoding is what refuses incomplete accounts by name
-    const keys = step.accounts.map((row, index) => {
+    const keys = wireAccounts(step.idl, step.ixName, step.accounts).map((row, index) => {
       const { isSigner, isWritable } = row;
       const address = new PublicKey(row.pubkey!).toBase58();
       const name = row.name ?? `remaining_${index}`;

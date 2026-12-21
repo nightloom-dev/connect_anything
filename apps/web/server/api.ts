@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { LegacyIdlError, listInstructions, loadIdl, parseIdl, type Idl } from '@connect-anything/core';
+import { LegacyIdlError, listInstructions, loadIdl, parseIdl, skippedInstructions, type Idl } from '@connect-anything/core';
 import type { Obligation as RescuePosition, ObligationRow } from '@connect-anything/kamino-rescue';
 import type { Position } from '@kamino-finance/klend-sdk';
 import {
@@ -106,13 +106,13 @@ async function toIdlResponse(load: () => Promise<Idl>, failed: HttpError) {
     if (error instanceof LegacyIdlError) throw new HttpError(422, LEGACY_IDL, { legacy: true, upload: true });
     const message = error instanceof Error ? error.message : '';
     if (message.includes('no Anchor IDL account')) throw new HttpError(404, message, { upload: true });
-    if (message.startsWith('Not an Anchor IDL')) throw new HttpError(422, message, { upload: true });
+    if (message.startsWith('Not an Anchor IDL') || message.endsWith(': pass the program id')) throw new HttpError(422, message, { upload: true });
     logError('IDL', error);
     throw failed;
   }
   try {
     requirePubkey(idl.address);
-    return { idl, instructions: listInstructions(idl) };
+    return { idl, instructions: listInstructions(idl), unsupported: skippedInstructions(idl) };
   } catch {
     throw new HttpError(422, 'This IDL is malformed: its address or an instruction cannot be read', { upload: true });
   }

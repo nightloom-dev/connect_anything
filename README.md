@@ -63,7 +63,11 @@ two build on Aurora's SDK and on Connect itself.
 
 1. **IDL.** The app reads the program's Anchor IDL account on chain, or takes an uploaded IDL file. It reads the 0.30+
    format directly. A legacy (pre-0.30) IDL, such as klend's on-chain one, goes through Anchor's own converter in the
-   simulator service.
+   simulator service. A Codama IDL, the format of `solana-program/token` and `token-2022`, is converted in
+   `packages/core/src/codama.ts`. An instruction whose data Borsh cannot encode exactly (zeroable or u32-tagged options,
+   unprefixed data that runs to the end, such as `ui_amount_to_amount` and `batch`), or that expects an optional account
+   in the middle to be left out, is skipped and listed in the IDL's `unsupported` with the reason: 26 of 28 Token and
+   74 of 100 Token-2022 instructions convert.
 2. **Form.** Each argument of the chosen instruction becomes a typed field: integers, floats, booleans, public keys,
    strings, bytes, options, vectors, arrays, structs and enums. Anchor's `BorshCoder` encodes the instruction data.
 3. **Accounts.** The resolver fills in what it can. The signer becomes the user's intermediary. PDAs are derived from the
@@ -394,6 +398,10 @@ MIT, see [LICENSE](LICENSE).
 
 `recipes/kamino-rescue/klend.idl.json` comes from
 [sava-software/idl-clients](https://github.com/sava-software/idl-clients) under Apache-2.0.
+
+`packages/core/test/fixtures/spl_token.codama.json` and `spl_token_2022.codama.json` are the `idl.json` files of
+[solana-program/token](https://github.com/solana-program/token) (5816be4) and
+[solana-program/token-2022](https://github.com/solana-program/token-2022) (2dc24d8), under Apache-2.0.
 
 ## Credits
 

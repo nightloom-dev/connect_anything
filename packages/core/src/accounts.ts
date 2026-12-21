@@ -2,7 +2,7 @@ import type { Idl } from '@coral-xyz/anchor';
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
-import { coerce, fieldType, findInstruction, flatten, type FieldType, type FlatAccount, type IdlAccount, type IdlInstruction } from './idl.ts';
+import { coerce, fieldType, findInstruction, flatten, type FieldType, type FlatAccount, type IdlAccount, type IdlInstruction, type OmitUnsetOptional } from './idl.ts';
 
 export type AccountSource = 'auto' | 'recipe' | 'input';
 
@@ -12,7 +12,10 @@ export type Derived = { address: string; program: string; seeds: (string | Deriv
 export type ResolvedAccount = {
   /** Path in the IDL: `name`, or `group.name` inside an account group. */
   name: string;
-  /** null means the form has to ask for it. An absent optional account carries the program id, as Anchor expects. */
+  /**
+   * null means the form has to ask for it. An absent optional account carries the program id, as Anchor expects, and
+   * buildInstruction leaves it out instead for an instruction marked omit_unset_optional.
+   */
   pubkey: string | null;
   isSigner: boolean;
   isWritable: boolean;
@@ -20,6 +23,8 @@ export type ResolvedAccount = {
   optional: boolean;
   docs?: string[];
   derived?: Derived;
+  /** Why the account cannot go in as it stands: buildInstruction refuses it with this. */
+  refused?: string;
 };
 
 export type ResolveContext = {
@@ -141,13 +146,14 @@ function sibling(accounts: FlatAccount[], pattern: RegExp, flat: FlatAccount): F
 
 /**
  * Finds every account it can, in this order: signer is the intermediary; address in the IDL; pda from seeds; hints;
- * the form's input; the intermediary's token account by name and mint; and the `program` of an event CPI. It reads
- * nothing from chain, so a seed that is a field inside account data (`pool.creator`) falls through to hints, and
- * `relations` are not followed. An input that is not a key yet counts as not filled in.
+ * the form's input; a default address in the IDL; the intermediary's token account by name and mint; and the `program`
+ * of an event CPI. It reads nothing from chain, so a seed that is a field inside account data (`pool.creator`) falls
+ * through to hints, and `relations` are not followed. An input that is not a key yet counts as not filled in.
  * An optional account that can be derived counts as present even if it does not exist yet; a null hint leaves it out.
+ * In an instruction marked omit_unset_optional only a hint or input sets an optional account.
  */
 export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, unknown>, ctx: ResolveContext, hints: AccountHints = {}): ResolvedAccount[] {
-  const ix = findInstruction(idl, ixName);
+  const ix: IdlInstruction & OmitUnsetOptional = findInstruction(idl, ixName);
   const accounts = flatten(ix.accounts);
   const byPath = new Map(accounts.map(account => [account.path, account]));
   const intermediary = checkedKey(ctx.intermediary, 'ctx.intermediary');
@@ -181,8 +187,8 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
   };
 
   // `owner_token_x` next to an `owner` who does not sign belongs to that owner, not to the intermediary.
-  const isOwnTokenAccount = ({ account: { name, signer, address, pda: seeds } }: FlatAccount) =>
-    OWN_TOKEN_ACCOUNT.test(name) && !signer && !address && !seeds && !accounts.some(({ account }) => account.name === name.split('_')[0] && !account.signer);
+  const isOwnTokenAccount = ({ account: { name, signer, address, default_address, pda: seeds } }: FlatAccount) =>
+    OWN_TOKEN_ACCOUNT.test(name) && !signer && !address && !default_address && !seeds && !accounts.some(({ account }) => account.name === name.split('_')[0] && !account.signer);
 
   // The funded mint is what the intermediary holds, so it says nothing about where an output goes or which side of a
   // pair a name picks (`_a`, `_base_`), and it can only be the mint of one account.
@@ -218,13 +224,18 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
     const { path, scope, account } = flat;
     const hint = entryFor(hints, flat);
     if (account.optional && hint === null) return { pubkey: null, source: 'recipe' };
-    if (account.signer) return { pubkey: intermediary, source: 'auto' };
-    if (account.address) return { pubkey: checkedKey(account.address, path), source: 'auto' };
-    const stated = account.pda && pda(account.pda, scope);
+    // Where the program wants an unset optional account left out, one that is there changes what it does (a payer makes
+    // it reallocate), so it is the author's choice: nothing fills it on its own.
+    const chosen = !!account.optional && !!ix.omit_unset_optional;
+    if (account.signer && !chosen) return { pubkey: intermediary, source: 'auto' };
+    if (account.address && !chosen) return { pubkey: checkedKey(account.address, path), source: 'auto' };
+    const stated = !chosen && account.pda && pda(account.pda, scope);
     if (stated) return { pubkey: stated.address, source: 'auto', derived: stated };
     if (hint) return { pubkey: checkedKey(hint, path), source: 'recipe' };
     const input = keyOrNull(entryFor(ctx.inputs, flat) ?? '');
     if (input) return { pubkey: input, source: 'input' };
+    if (chosen) return { pubkey: null, source: 'input' };
+    if (account.default_address) return { pubkey: checkedKey(account.default_address, path), source: 'auto' };
     // Last of what can be known: a name is a guess, so whatever was stated above corrects it.
     const guessed = ownTokenAccount(flat);
     if (guessed) return { pubkey: guessed.address, source: 'auto', derived: guessed };
@@ -256,6 +267,9 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
       optional: !!optional,
       docs,
       derived,
+      // Connect signs only as the intermediary, so an account the IDL makes sign can be nothing else. An input or a hint
+      // can still name another key in an optional one, and the form says so before anything is built.
+      ...(signer && pubkey && pubkey !== intermediary && { refused: `${flat.path} signs, and Connect signs only as the intermediary: use the intermediary${optional ? ' or leave it out' : ''}` }),
     };
   });
 }

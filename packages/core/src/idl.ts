@@ -1,12 +1,17 @@
 import { BorshInstructionCoder, Program, type Idl } from '@coral-xyz/anchor';
 import { PublicKey, TransactionInstruction, type Connection } from '@solana/web3.js';
 import BN from 'bn.js';
+import { codamaToAnchor, isCodamaIdl } from './codama.ts';
 
 export type IdlInstruction = Idl['instructions'][number];
 type IdlType = IdlInstruction['args'][number]['type'];
 type IdlDefinedFields = Extract<NonNullable<Idl['types']>[number]['type'], { kind: 'struct' }>['fields'];
 type IdlAccountItem = IdlInstruction['accounts'][number];
-export type IdlAccount = Exclude<IdlAccountItem, { accounts: unknown }>;
+/**
+ * `default_address` is a converter's field, never Anchor's: the key to use when no hint or input gives one. Unlike
+ * `address`, which nothing overrides, it stays open to the person filling in the form.
+ */
+export type IdlAccount = Exclude<IdlAccountItem, { accounts: unknown }> & { default_address?: string };
 
 export type FlatAccount = { path: string; scope: string[]; account: IdlAccount };
 
@@ -85,7 +90,8 @@ export async function loadIdl(programId: string, connection: Connection, options
 }
 
 export async function parseIdl(json: unknown, options: ParseOptions = {}): Promise<Idl> {
-  const parsed = asRawIdl(typeof json === 'string' ? JSON.parse(json) : json);
+  const raw = typeof json === 'string' ? JSON.parse(json) : json;
+  const parsed = asRawIdl(isCodamaIdl(raw) ? codamaToAnchor(raw, options.programId) : raw);
   if (isModern(parsed)) return (options.programId ? retarget(parsed, options.programId) : parsed) as unknown as Idl;
   const idl = options.programId ? withProgramId(parsed, options.programId) : parsed;
 
@@ -109,6 +115,16 @@ export type IxInfo = { name: string; docs?: string[]; args: number; accounts: nu
 
 export const listInstructions = (idl: Idl): IxInfo[] =>
   idl.instructions.map(ix => ({ name: ix.name, docs: ix.docs, args: ix.args.length, accounts: flatten(ix.accounts).length }));
+
+/**
+ * The instructions a converter left out of the IDL, and why. `unsupported` is a converter's field, never Anchor's, and
+ * an uploaded file can put anything there: only entries with a string name and reason count.
+ */
+export function skippedInstructions(idl: Idl): { instruction: string; reason: string }[] {
+  const list: unknown = (idl as { unsupported?: unknown }).unsupported;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap(item => (typeof item?.instruction === 'string' && typeof item.reason === 'string' ? [{ instruction: item.instruction, reason: item.reason }] : []));
+}
 
 /**
  * The form for one value, as data. What each kind takes from the form: int a decimal string or a number
@@ -271,20 +287,59 @@ export function coerce(type: FieldType, value: unknown, path: string): unknown {
   }
 }
 
-export type AccountInput = { pubkey: string | PublicKey | null; isSigner: boolean; isWritable: boolean };
+/** `refused` is resolveAccounts' word that this account cannot go in as it stands, and buildInstruction throws it. */
+export type AccountInput = { pubkey: string | PublicKey | null; isSigner: boolean; isWritable: boolean; refused?: string };
+
+/**
+ * A converter's mark on an instruction, never Anchor's: its program wants an unset optional account left out of the
+ * keys (Codama optionalAccountStrategy 'omitted', Shank legacyOptionalAccountsStrategy), where Anchor puts the program
+ * id. Unset means no address or the program id, the stand-in resolveAccounts gives. Only a trailing run of them can
+ * go: one left out before an account that is there would shift that account into its place.
+ */
+export type OmitUnsetOptional = { omit_unset_optional?: boolean };
+
+/** The accounts that go on the wire: all of them, less the trailing unset optional ones a marked instruction leaves out. */
+export function wireAccounts<T extends AccountInput>(idl: Idl, ixName: string, accounts: readonly T[]): T[] {
+  const ix: IdlInstruction & OmitUnsetOptional = findInstruction(idl, ixName);
+  if (!ix.omit_unset_optional) return [...accounts];
+  const flat = flatten(ix.accounts);
+  const unset = accounts.map((account, index) => !!flat[index]?.account.optional && (!account.pubkey || String(account.pubkey) === idl.address));
+  const first = unset.indexOf(true);
+  if (first === -1) return [...accounts];
+  const later = unset.indexOf(false, first);
+  if (later !== -1) {
+    const name = (index: number) => flat[index]?.path ?? `remaining account ${index - flat.length}`;
+    throw new Error(`${ixName}: ${name(first)} is left out but ${name(later)} after it is not, and this program reads accounts by position: set ${name(first)} too`);
+  }
+  return accounts.slice(0, first);
+}
+
+/**
+ * A converter's mark on an instruction, never Anchor's: the remaining accounts its program cannot do without, as the
+ * IDL names them (`Signers`, `Source Accounts (writable)`). buildInstruction refuses the instruction without any.
+ */
+export type RequiresRemaining = { requires_remaining?: string };
 
 /** `accounts` follow the IDL order, as resolveAccounts returns them; any extra ones go last as remaining accounts. */
 export function buildInstruction(idl: Idl, ixName: string, args: Record<string, unknown>, accounts: readonly AccountInput[]): TransactionInstruction {
-  const ix = findInstruction(idl, ixName);
-  const names = flatten(ix.accounts).map(account => account.path);
+  const ix: IdlInstruction & RequiresRemaining & OmitUnsetOptional = findInstruction(idl, ixName);
+  const flat = flatten(ix.accounts);
+  const names = flat.map(account => account.path);
   if (accounts.length < names.length) throw new Error(`${ixName}: expected ${names.length} accounts, got ${accounts.length}`);
-  const missing = accounts.flatMap((account, index) => (account.pubkey ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
+  // Before wireAccounts: an account still without an address is what to report, not the shift it would seem to cause.
+  // Only an optional one of a marked instruction may have none, as one left out.
+  const leftOut = (index: number) => !!ix.omit_unset_optional && !!flat[index]?.account.optional;
+  const missing = accounts.flatMap((account, index) => (account.pubkey || leftOut(index) ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
+  const keys = wireAccounts(idl, ixName, accounts);
+  const refused = keys.find(account => account.refused);
+  if (refused) throw new Error(`${ixName}: ${refused.refused}`);
 
   const values = coerce({ kind: 'struct', fields: argFields(idl, ixName) }, args, ixName);
+  if (ix.requires_remaining && accounts.length === names.length) throw new Error(`${ixName}: add remaining accounts: ${ix.requires_remaining}`);
   return new TransactionInstruction({
     programId: new PublicKey(idl.address),
-    keys: accounts.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),
+    keys: keys.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),
     data: encodeArgs(idl, ix, values),
   });
 }
