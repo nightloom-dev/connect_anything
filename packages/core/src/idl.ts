@@ -322,12 +322,16 @@ export type RequiresRemaining = { requires_remaining?: string };
 
 /** `accounts` follow the IDL order, as resolveAccounts returns them; any extra ones go last as remaining accounts. */
 export function buildInstruction(idl: Idl, ixName: string, args: Record<string, unknown>, accounts: readonly AccountInput[]): TransactionInstruction {
-  const ix: IdlInstruction & RequiresRemaining = findInstruction(idl, ixName);
-  const names = flatten(ix.accounts).map(account => account.path);
+  const ix: IdlInstruction & RequiresRemaining & OmitUnsetOptional = findInstruction(idl, ixName);
+  const flat = flatten(ix.accounts);
+  const names = flat.map(account => account.path);
   if (accounts.length < names.length) throw new Error(`${ixName}: expected ${names.length} accounts, got ${accounts.length}`);
-  const keys = wireAccounts(idl, ixName, accounts);
-  const missing = keys.flatMap((account, index) => (account.pubkey ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
+  // Before wireAccounts: an account still without an address is what to report, not the shift it would seem to cause.
+  // Only an optional one of a marked instruction may have none, as one left out.
+  const leftOut = (index: number) => !!ix.omit_unset_optional && !!flat[index]?.account.optional;
+  const missing = accounts.flatMap((account, index) => (account.pubkey || leftOut(index) ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
+  const keys = wireAccounts(idl, ixName, accounts);
   const refused = keys.find(account => account.refused);
   if (refused) throw new Error(`${ixName}: ${refused.refused}`);
 

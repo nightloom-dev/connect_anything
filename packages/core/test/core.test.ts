@@ -1237,3 +1237,13 @@ test('remaining accounts an instruction requires are asked for even when trailin
   assert.throws(() => buildInstruction(idl, 'ix', {}, accounts), /^Error: ix: add remaining accounts: Sources$/);
   assert.equal(buildInstruction(idl, 'ix', {}, [...resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other } }), { pubkey: other, isSigner: false, isWritable: true }]).keys.length, 3);
 });
+
+test('a required account without an address is reported before an optional one left out ahead of it', () => {
+  const plain = handIdl([{ name: 'a' }, { name: 'opt', optional: true }, { name: 'b' }]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const build = (inputs: Record<string, string>) => buildInstruction(idl, 'ix', {}, resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs }));
+  assert.throws(() => build({ a: other }), /^Error: ix: no address for b$/);
+  assert.throws(() => build({ a: other, b: other }), /^Error: ix: opt is left out but b after it is not, and this program reads accounts by position: set opt too$/);
+  assert.equal(build({ a: other, opt: other, b: other }).keys.length, 3);
+});
