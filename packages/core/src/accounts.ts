@@ -144,7 +144,8 @@ function sibling(accounts: FlatAccount[], pattern: RegExp, flat: FlatAccount): F
 
 /**
  * Finds every account it can, in this order: signer is the intermediary; address in the IDL; pda from seeds; hints;
- * the form's input; the intermediary's token account by name and mint; and the `program` of an event CPI. It reads
+ * the form's input; a default address in the IDL; the intermediary's token account by name and mint; and the `program`
+ * of an event CPI. It reads
  * nothing from chain, so a seed that is a field inside account data (`pool.creator`) falls through to hints, and
  * `relations` are not followed. An input that is not a key yet counts as not filled in.
  * An optional account that can be derived counts as present even if it does not exist yet; a null hint leaves it out.
@@ -184,8 +185,8 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
   };
 
   // `owner_token_x` next to an `owner` who does not sign belongs to that owner, not to the intermediary.
-  const isOwnTokenAccount = ({ account: { name, signer, address, pda: seeds } }: FlatAccount) =>
-    OWN_TOKEN_ACCOUNT.test(name) && !signer && !address && !seeds && !accounts.some(({ account }) => account.name === name.split('_')[0] && !account.signer);
+  const isOwnTokenAccount = ({ account: { name, signer, address, default_address, pda: seeds } }: FlatAccount) =>
+    OWN_TOKEN_ACCOUNT.test(name) && !signer && !address && !default_address && !seeds && !accounts.some(({ account }) => account.name === name.split('_')[0] && !account.signer);
 
   // The funded mint is what the intermediary holds, so it says nothing about where an output goes or which side of a
   // pair a name picks (`_a`, `_base_`), and it can only be the mint of one account.
@@ -228,6 +229,7 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
     if (hint) return { pubkey: checkedKey(hint, path), source: 'recipe' };
     const input = keyOrNull(entryFor(ctx.inputs, flat) ?? '');
     if (input) return { pubkey: input, source: 'input' };
+    if (account.default_address) return { pubkey: checkedKey(account.default_address, path), source: 'auto' };
     // Last of what can be known: a name is a guess, so whatever was stated above corrects it.
     const guessed = ownTokenAccount(flat);
     if (guessed) return { pubkey: guessed.address, source: 'auto', derived: guessed };

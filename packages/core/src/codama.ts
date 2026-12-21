@@ -1,4 +1,5 @@
 import type { Idl } from '@coral-xyz/anchor';
+import type { IdlAccount } from './idl.ts';
 
 // Codama IDLs (the rootNode files of solana-program/*) turned into the Anchor 0.30 shape the rest of core reads.
 // Only what Borsh encodes byte for byte is converted: anything else skips its instruction with a reason, never a guess.
@@ -6,7 +7,6 @@ import type { Idl } from '@coral-xyz/anchor';
 type Node = Record<string, any>;
 type IdlType = Idl['instructions'][number]['args'][number]['type'];
 type IdlTypeDef = NonNullable<Idl['types']>[number];
-type IdlAccount = Extract<Idl['instructions'][number]['accounts'][number], { writable?: boolean }>;
 
 export type Unsupported = { instruction: string; reason: string };
 export type CodamaIdl = Idl & { unsupported: Unsupported[] };
@@ -137,11 +137,12 @@ export function codamaToAnchor(root: Node): CodamaIdl {
   }
 
   function account(node: Node): IdlAccount {
+    // A default, not Anchor's fixed address: the form can still put another key there, as a context state account.
     const address = node.defaultValue?.kind === 'publicKeyValueNode' ? node.defaultValue.publicKey : undefined;
     // "either" means the owner signs, or a multisig does with its signers as remaining accounts: the default is the owner.
     const result: IdlAccount = { name: snake(node.name), writable: !!node.isWritable, signer: !!node.isSigner };
     if (node.isOptional) result.optional = true;
-    if (address) result.address = address;
+    if (address) result.default_address = address;
     if (node.docs?.length) result.docs = node.docs;
     return result;
   }

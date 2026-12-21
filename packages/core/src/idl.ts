@@ -7,7 +7,11 @@ export type IdlInstruction = Idl['instructions'][number];
 type IdlType = IdlInstruction['args'][number]['type'];
 type IdlDefinedFields = Extract<NonNullable<Idl['types']>[number]['type'], { kind: 'struct' }>['fields'];
 type IdlAccountItem = IdlInstruction['accounts'][number];
-export type IdlAccount = Exclude<IdlAccountItem, { accounts: unknown }>;
+/**
+ * `default_address` is a converter's field, never Anchor's: the key to use when no hint or input gives one. Unlike
+ * `address`, which nothing overrides, it stays open to the person filling in the form.
+ */
+export type IdlAccount = Exclude<IdlAccountItem, { accounts: unknown }> & { default_address?: string };
 
 export type FlatAccount = { path: string; scope: string[]; account: IdlAccount };
 

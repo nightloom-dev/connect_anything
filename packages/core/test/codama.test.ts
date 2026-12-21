@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as spl from '@solana/spl-token';
-import { Keypair, PublicKey, type TransactionInstruction } from '@solana/web3.js';
+import { Keypair, PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, type TransactionInstruction } from '@solana/web3.js';
 import { buildInstruction, parseIdl, resolveAccounts, type CodamaIdl } from '../src/index.ts';
 
 // The Codama IDLs published at the root of solana-program/token and solana-program/token-2022.
@@ -95,4 +95,18 @@ test('Codama: what Borsh cannot encode exactly is listed in unsupported, not con
   assert.equal(built.programId.toBase58(), retargeted);
   assert.equal(built.data.toString('hex'), '010107');
   assert.throws(() => buildInstruction(idl, 'c_option', { value: null }, []), /"c_option" is not in the IDL/);
+});
+
+test('Codama: a key the IDL gives as a default fills its account until a hint or input names another', async () => {
+  const idl = await parseIdl(fixture('spl_token_2022'));
+  const slot = (hints = {}, more = {}) =>
+    resolveAccounts(idl, 'configure_confidential_transfer_account', {}, { intermediary: owner.toBase58(), inputs: { ...inputs, ...more } }, hints).find(
+      account => account.name === 'instructions_sysvar_or_context_state',
+    )!;
+  const contextState = Keypair.generate().publicKey.toBase58();
+  assert.deepEqual([slot().pubkey, slot().source], [SYSVAR_INSTRUCTIONS_PUBKEY.toBase58(), 'auto']);
+  const typed = slot({}, { instructions_sysvar_or_context_state: contextState });
+  assert.deepEqual([typed.pubkey, typed.source], [contextState, 'input']);
+  const hinted = slot({ instructions_sysvar_or_context_state: contextState });
+  assert.deepEqual([hinted.pubkey, hinted.source], [contextState, 'recipe']);
 });
