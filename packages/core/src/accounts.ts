@@ -256,12 +256,13 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
 
   return accounts.map(flat => {
     const { pubkey, source, derived } = resolve(flat);
-    const { signer, writable, optional, docs } = flat.account;
+    const { signer, writable, optional, docs, optionalSigner } = flat.account as IdlAccount & { optionalSigner?: boolean };
     const absent = !pubkey && !!optional;
     return {
       name: flat.path,
       pubkey: absent ? idl.address : pubkey,
-      isSigner: !absent && !!signer,
+      // A Shank optional signer signs when it is the intermediary, the only key that can sign here.
+      isSigner: !absent && (!!signer || (!!optionalSigner && pubkey === intermediary)),
       isWritable: !absent && !!writable,
       source,
       optional: !!optional,

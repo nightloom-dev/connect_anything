@@ -2,6 +2,7 @@ import { BorshInstructionCoder, Program, type Idl } from '@coral-xyz/anchor';
 import { PublicKey, TransactionInstruction, type Connection } from '@solana/web3.js';
 import BN from 'bn.js';
 import { codamaToAnchor, isCodamaIdl } from './codama.ts';
+import { isShankIdl, shankToAnchor } from './shank.ts';
 
 export type IdlInstruction = Idl['instructions'][number];
 type IdlType = IdlInstruction['args'][number]['type'];
@@ -93,6 +94,11 @@ export async function parseIdl(json: unknown, options: ParseOptions = {}): Promi
   const raw = typeof json === 'string' ? JSON.parse(json) : json;
   const parsed = asRawIdl(isCodamaIdl(raw) ? codamaToAnchor(raw, options.programId) : raw);
   if (isModern(parsed)) return (options.programId ? retarget(parsed, options.programId) : parsed) as unknown as Idl;
+  // Shank instructions have their own discriminants, which Anchor's converter would replace: convert locally.
+  if (isShankIdl(parsed)) {
+    const { idl, unsupported } = shankToAnchor(parsed, options.programId);
+    return { ...idl, unsupported } as Idl; // what skippedInstructions reads
+  }
   const idl = options.programId ? withProgramId(parsed, options.programId) : parsed;
 
   const url = options.convertUrl ?? globalThis.process?.env?.SIM_URL;

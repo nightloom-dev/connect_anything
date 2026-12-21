@@ -217,3 +217,17 @@ test('Codama: a malformed file is refused as a whole, a malformed instruction on
   assert.match(idl.unsupported[0].reason, /^a node it cannot read \(/);
   assert.match(idl.unsupported[2].reason, /^type noFields: a node it cannot read \(/);
 });
+
+test('Codama: the program errors carry over, so a failed step can be named', async () => {
+  for (const [file, count] of [['spl_token', 20], ['spl_token_2022', 0]] as const) {
+    const root = JSON.parse(readFileSync(new URL(`./fixtures/${file}.codama.json`, import.meta.url), 'utf8'));
+    const idl = await parseIdl(root);
+    const expected = root.program.errors.length;
+    assert.ok(expected > 0);
+    if (count) assert.equal(expected, count);
+    assert.equal(idl.errors?.length, expected);
+    const first = root.program.errors[0];
+    assert.deepEqual(idl.errors?.find(e => e.code === first.code), { code: first.code, name: first.name, msg: first.message });
+  }
+});
+

@@ -68,6 +68,10 @@ two build on Aurora's SDK and on Connect itself.
    unprefixed data that runs to the end, such as `ui_amount_to_amount` and `batch`), or that expects an optional account
    in the middle to be left out, is skipped and listed in the IDL's `unsupported` with the reason: 26 of 28 Token and
    74 of 100 Token-2022 instructions convert.
+   A Shank IDL (Metaplex), such as Token Metadata's, is converted locally in `packages/core/src/shank.ts`, keeping its
+   one-byte discriminants. An instruction whose arguments have no exact Anchor equivalent (a `HashMap`, a tuple) is
+   skipped and listed in `unsupported` the same way; Token Metadata's 51 other instructions are read, and real mainnet
+   ones are rebuilt byte for byte in the tests.
 2. **Form.** Each argument of the chosen instruction becomes a typed field: integers, floats, booleans, public keys,
    strings, bytes, options, vectors, arrays, structs and enums. Anchor's `BorshCoder` encodes the instruction data.
 3. **Accounts.** The resolver fills in what it can. The signer becomes the user's intermediary. PDAs are derived from the

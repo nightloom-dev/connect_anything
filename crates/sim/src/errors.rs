@@ -200,16 +200,16 @@ fn program_label(program: Address, idls: &BTreeMap<String, Value>) -> String {
     }
 }
 
-/// The name of the instruction whose data this is, by its discriminator: given in a 0.30+ IDL, computed for a legacy one.
+/// The name of the instruction whose data this is, by its discriminator: given in a 0.30+ IDL, where it can be shorter
+/// than 8 bytes (a Shank discriminant is one), and computed for a legacy one.
 pub fn instruction_name(idl: Option<&Value>, data: &[u8]) -> Option<String> {
-    let head = data.get(..8)?;
     idl?.get("instructions")?.as_array()?.iter().find_map(|ix| {
         let name = ix.get("name")?.as_str()?;
         let discriminator: Vec<u8> = match ix.get("discriminator").and_then(Value::as_array) {
             Some(bytes) => bytes.iter().filter_map(|byte| byte.as_u64().map(|byte| byte as u8)).collect(),
             None => Sha256::digest(format!("global:{}", snake_case(name)))[..8].to_vec(),
         };
-        (discriminator == head).then(|| name.to_string())
+        (!discriminator.is_empty() && data.starts_with(&discriminator)).then(|| name.to_string())
     })
 }
 
@@ -398,5 +398,15 @@ mod tests {
     fn computes_legacy_discriminators() {
         let idl = json!({ "instructions": [{ "name": "refreshObligation" }] });
         assert_eq!(instruction_name(Some(&idl), &[33, 132, 147, 228, 151, 192, 72, 89, 0]), Some("refreshObligation".into()));
+        assert_eq!(instruction_name(Some(&idl), &[33, 132, 147]), None);
+    }
+
+    #[test]
+    fn names_an_instruction_by_a_one_byte_discriminator() {
+        let idl = json!({ "instructions": [{ "name": "verify", "discriminator": [52] }, { "name": "create_metadata_account_v3", "discriminator": [33] }] });
+        assert_eq!(instruction_name(Some(&idl), &[33, 1, 2]), Some("create_metadata_account_v3".into()));
+        assert_eq!(instruction_name(Some(&idl), &[52]), Some("verify".into()));
+        assert_eq!(instruction_name(Some(&idl), &[7, 33]), None);
+        assert_eq!(instruction_name(Some(&json!({ "instructions": [{ "name": "empty", "discriminator": [] }] })), &[1]), None);
     }
 }
