@@ -12,10 +12,15 @@ delete process.env.SIM_URL;
 const METADATA_PROGRAM = 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s';
 // metaplex-foundation/mpl-token-metadata, idls/token_metadata.json (Apache-2.0), as Shank wrote it.
 const SHANK = JSON.parse(readFileSync(new URL('fixtures/token_metadata.shank.json', import.meta.url), 'utf8'));
-// Successful mainnet transactions, each with a top-level Token Metadata instruction of the kind in its name.
-const RECORDED = ['create_metadata_account_v3'];
+// Successful mainnet transactions and the top-level Token Metadata instructions they hold, as [fixture, instruction].
+const RECORDED = [
+  ['create_metadata_account_v3', 'create_metadata_account_v3'],
+  ['create-mint-verify', 'create'],
+  ['create-mint-verify', 'verify'],
+];
 
-const recorded = (kind: string) => recordedInstructions(`token_metadata-${kind}`).find(ix => ix.programId === METADATA_PROGRAM)!;
+const recorded = (fixture: string, discriminant: number) =>
+  recordedInstructions(`token_metadata-${fixture}`).find(ix => ix.programId === METADATA_PROGRAM && ix.data[0] === discriminant)!;
 
 test('parseIdl reads a Shank IDL locally, with its own discriminants and the converter names', async () => {
   assert.ok(isShankIdl(SHANK));
@@ -37,13 +42,13 @@ test('parseIdl reads a Shank IDL locally, with its own discriminants and the con
   assert.equal((await parseIdl(JSON.stringify(SHANK), { programId: fork })).address, fork);
 });
 
-for (const kind of RECORDED) {
+for (const [fixture, kind] of RECORDED) {
   test(`mainnet ${kind}: decode the real data and build it again byte for byte`, () => {
     const { idl } = shankToAnchor(SHANK);
-    const real = recorded(kind);
+    const ix = idl.instructions.find(i => i.name === kind)!;
+    const real = recorded(fixture, ix.discriminator[0]);
     const decoded = new BorshInstructionCoder(idl).decode(real.data);
     assert.equal(decoded?.name, kind);
-    const ix = idl.instructions.find(i => i.name === kind)!;
     const names = flatten(ix.accounts);
     // With the legacy optional accounts strategy a transaction leaves absent trailing accounts out. The converted IDL
     // asks for all of them, so those must be exactly the Shank-optional ones; anything stands in for them here.
@@ -63,12 +68,12 @@ for (const kind of RECORDED) {
   });
 }
 
-test('an instruction without exact Borsh bytes is left out and listed: a real Transfer with a hashMap argument', () => {
+test('an instruction without exact Borsh bytes is left out and listed: real Transfer and Mint with a hashMap argument', () => {
   const { idl, unsupported } = shankToAnchor(SHANK);
-  const real = recorded('transfer');
-  assert.equal(real.data[0], 49);
-  assert.equal(new BorshInstructionCoder(idl).decode(real.data), null);
-  assert.ok(!idl.instructions.some(i => i.name === 'transfer'));
+  for (const real of [recorded('transfer', 49), recorded('create-mint-verify', 43)]) {
+    assert.equal(new BorshInstructionCoder(idl).decode(real.data), null);
+  }
+  assert.ok(!idl.instructions.some(i => i.name === 'transfer' || i.name === 'mint'));
   const entry = unsupported.find(u => u.instruction === 'Transfer');
   assert.match(entry!.reason, /hashMap/);
   assert.deepEqual(unsupported.map(u => u.instruction).sort(), ['Delegate', 'Lock', 'Mint', 'Transfer', 'Unlock', 'Update', 'Use']);
