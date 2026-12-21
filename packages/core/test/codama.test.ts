@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import * as spl from '@solana/spl-token';
+import { Keypair, PublicKey, type TransactionInstruction } from '@solana/web3.js';
+import { buildInstruction, parseIdl, resolveAccounts, type CodamaIdl } from '../src/index.ts';
+
+// The Codama IDLs published at the root of solana-program/token and solana-program/token-2022.
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.codama.json`, import.meta.url), 'utf8'));
+
+const [source, destination, mint, delegate, owner] = Array.from({ length: 5 }, () => Keypair.generate().publicKey);
+const amount = 2n ** 63n + 5n; // past 2^53 and with the top bit set, so a lossy u64 path would show
+// Every non-signer account goes through the form inputs by name; the one signer is the intermediary.
+const inputs = Object.fromEntries(
+  Object.entries({ source, destination, mint, delegate, token: destination, account: source, owned: source }).map(([k, v]) => [k, v.toBase58()]),
+);
+
+type Case = [name: string, args: Record<string, unknown>, official: (programId: PublicKey) => TransactionInstruction];
+const CASES: Case[] = [
+  ['transfer', { amount: amount.toString() }, p => spl.createTransferInstruction(source, destination, owner, amount, [], p)],
+  ['transfer_checked', { amount: amount.toString(), decimals: 6 }, p => spl.createTransferCheckedInstruction(source, mint, destination, owner, amount, 6, [], p)],
+  ['approve', { amount: amount.toString() }, p => spl.createApproveInstruction(source, delegate, owner, amount, [], p)],
+  ['mint_to', { amount: amount.toString() }, p => spl.createMintToInstruction(mint, destination, owner, amount, [], p)],
+  ['burn', { amount: amount.toString() }, p => spl.createBurnInstruction(source, mint, owner, amount, [], p)],
+  ['close_account', {}, p => spl.createCloseAccountInstruction(source, destination, owner, [], p)],
+  ['sync_native', {}, p => spl.createSyncNativeInstruction(source, p)],
+  ['initialize_account3', { owner: owner.toBase58() }, p => spl.createInitializeAccount3Instruction(source, mint, owner, p)],
+  // spl-token always writes the 32 key bytes after an option tag, so these match Borsh only with Some.
+  ['initialize_mint', { decimals: 9, mint_authority: owner.toBase58(), freeze_authority: delegate.toBase58() }, p => spl.createInitializeMintInstruction(mint, 9, owner, delegate, p)],
+  ['set_authority', { authority_type: 'CloseAccount', new_authority: delegate.toBase58() }, p => spl.createSetAuthorityInstruction(source, owner, spl.AuthorityType.CloseAccount, delegate, [], p)],
+];
+
+for (const [file, programId] of [
+  ['spl_token', spl.TOKEN_PROGRAM_ID],
+  ['spl_token_2022', spl.TOKEN_2022_PROGRAM_ID],
+] as const) {
+  test(`Codama ${file}: instructions built from the converted IDL match @solana/spl-token byte for byte`, async () => {
+    const idl = await parseIdl(JSON.stringify(fixture(file)));
+    assert.equal(idl.address, programId.toBase58());
+    for (const [name, args, official] of CASES) {
+      const accounts = resolveAccounts(idl, name, args, { intermediary: owner.toBase58(), inputs });
+      const built = buildInstruction(idl, name, args, accounts);
+      const expected = official(programId);
+      assert.equal(built.programId.toBase58(), expected.programId.toBase58(), name);
+      assert.equal(built.data.toString('hex'), expected.data.toString('hex'), `${name} data`);
+      assert.deepEqual(
+        built.keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]),
+        expected.keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]),
+        `${name} accounts`,
+      );
+    }
+  });
+}
+
+test('Codama: what Borsh cannot encode exactly is listed in unsupported, not converted', async () => {
+  const token = (await parseIdl(fixture('spl_token'))) as CodamaIdl;
+  assert.deepEqual(token.unsupported, [
+    { instruction: 'ui_amount_to_amount', reason: 'stringTypeNode' },
+    { instruction: 'batch', reason: 'array that runs to the end of the data' },
+  ]);
+  const token2022 = (await parseIdl(fixture('spl_token_2022'))) as CodamaIdl;
+  assert.ok(token2022.unsupported.some(u => u.instruction === 'initialize_transfer_hook' && u.reason === 'zeroableOptionTypeNode'));
+  assert.ok(!token2022.instructions.some(ix => token2022.unsupported.some(u => u.instruction === ix.name)));
+
+  const u8 = { kind: 'numberTypeNode', format: 'u8', endian: 'le' };
+  const ix = (name: string, type: object) => ({
+    kind: 'instructionNode',
+    name,
+    accounts: [],
+    arguments: [
+      { kind: 'instructionArgumentNode', name: 'discriminator', type: u8, defaultValue: { kind: 'numberValueNode', number: 1 }, defaultValueStrategy: 'omitted' },
+      { kind: 'instructionArgumentNode', name: 'value', type },
+    ],
+  });
+  const root = {
+    kind: 'rootNode',
+    program: {
+      name: 'demoProgram',
+      publicKey: spl.TOKEN_PROGRAM_ID.toBase58(),
+      definedTypes: [],
+      instructions: [
+        ix('fine', { kind: 'optionTypeNode', fixed: false, prefix: u8, item: u8 }),
+        ix('cOption', { kind: 'optionTypeNode', fixed: false, prefix: { ...u8, format: 'u32' }, item: { kind: 'publicKeyTypeNode' } }),
+        ix('bigEndian', { ...u8, format: 'u16', endian: 'be' }),
+      ],
+    },
+  };
+  const retargeted = PublicKey.unique().toBase58();
+  const idl = (await parseIdl(root, { programId: retargeted })) as CodamaIdl;
+  assert.deepEqual(idl.unsupported, [
+    { instruction: 'c_option', reason: 'option with a u32 tag' },
+    { instruction: 'big_endian', reason: 'big-endian u16' },
+  ]);
+  const built = buildInstruction(idl, 'fine', { value: 7 }, []);
+  assert.equal(built.programId.toBase58(), retargeted);
+  assert.equal(built.data.toString('hex'), '010107');
+  assert.throws(() => buildInstruction(idl, 'c_option', { value: null }, []), /"c_option" is not in the IDL/);
+});

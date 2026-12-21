@@ -1,6 +1,7 @@
 import { BorshInstructionCoder, Program, type Idl } from '@coral-xyz/anchor';
 import { PublicKey, TransactionInstruction, type Connection } from '@solana/web3.js';
 import BN from 'bn.js';
+import { codamaToAnchor, isCodamaIdl } from './codama.ts';
 
 export type IdlInstruction = Idl['instructions'][number];
 type IdlType = IdlInstruction['args'][number]['type'];
@@ -85,7 +86,8 @@ export async function loadIdl(programId: string, connection: Connection, options
 }
 
 export async function parseIdl(json: unknown, options: ParseOptions = {}): Promise<Idl> {
-  const parsed = asRawIdl(typeof json === 'string' ? JSON.parse(json) : json);
+  const raw = typeof json === 'string' ? JSON.parse(json) : json;
+  const parsed = asRawIdl(isCodamaIdl(raw) ? codamaToAnchor(raw) : raw);
   if (isModern(parsed)) return (options.programId ? retarget(parsed, options.programId) : parsed) as unknown as Idl;
   const idl = options.programId ? withProgramId(parsed, options.programId) : parsed;
 
