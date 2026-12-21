@@ -15,9 +15,22 @@ class Skip extends Error {}
 const skip = (reason: string): never => {
   throw new Skip(reason);
 };
+// A Skip says why; anything else is a node shaped otherwise than this converter reads.
+const why = (error: unknown) => (error instanceof Skip ? error.message : `a node it cannot read (${error instanceof Error ? error.message : String(error)})`);
 
 export const isCodamaIdl = (json: unknown): json is Node =>
-  typeof json === 'object' && json !== null && (json as Node).kind === 'rootNode' && typeof (json as Node).program === 'object';
+  typeof json === 'object' && json !== null && (json as Node).kind === 'rootNode' && typeof (json as Node).program === 'object' && (json as Node).program !== null;
+
+// What the whole file needs. Below it, a node shaped otherwise than this converter reads skips only its own instruction.
+function malformed(program: unknown): string | null {
+  if (typeof program !== 'object' || program === null) return 'program is not an object';
+  const { instructions, definedTypes, name, publicKey } = program as Node;
+  if (!Array.isArray(instructions)) return 'program.instructions is not a list';
+  if (definedTypes !== undefined && !Array.isArray(definedTypes)) return 'program.definedTypes is not a list';
+  if (typeof name !== 'string') return 'program.name is not a string';
+  if (publicKey != null && typeof publicKey !== 'string') return 'program.publicKey is not a string';
+  return null;
+}
 
 const snake = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const pascal = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -55,10 +68,12 @@ function constantBytes(arg: Node): number[] {
 
 /** `programId` stands in for a missing program.publicKey; parseIdl retargets a file that has one. */
 export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
+  const shape = malformed(root.program);
+  if (shape) throw new Error(`Not an Anchor IDL, nor a well-formed Codama one: ${shape}`);
   const program = root.program as Node;
   const address = program.publicKey || programId;
   if (typeof address !== 'string' || !address) throw new Error('This Codama IDL has no program address (program.publicKey): pass the program id');
-  const typeNodes = new Map<string, Node>((program.definedTypes ?? []).map((t: Node) => [t.name, t]));
+  const typeNodes = new Map<string, Node>((program.definedTypes ?? []).map((t: Node) => [t?.name, t]));
   const types = new Map<string, IdlTypeDef | Skip>();
 
   function definedType(name: string): void {
@@ -70,8 +85,7 @@ export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
     try {
       types.set(name, { name, type: typeDefBody(node.type) } as IdlTypeDef);
     } catch (error) {
-      if (!(error instanceof Skip)) throw error;
-      const failed = new Skip(`type ${name}: ${error.message}`);
+      const failed = new Skip(`type ${name}: ${why(error)}`);
       types.set(name, failed);
       throw failed;
     }
@@ -152,8 +166,8 @@ export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
 
   const unsupported: Unsupported[] = [];
   const instructions: Idl['instructions'] = [];
-  for (const ix of program.instructions as Node[]) {
-    const name = snake(ix.name);
+  for (const [index, ix] of (program.instructions as Node[]).entries()) {
+    const name = typeof ix?.name === 'string' ? snake(ix.name) : `instruction ${index + 1}`;
     try {
       const args: Node[] = ix.arguments ?? [];
       const prefix = args.findIndex(arg => arg.defaultValueStrategy !== 'omitted');
@@ -188,8 +202,7 @@ export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
         ...(requires && { requires_remaining: requires }),
       } as Idl['instructions'][number]);
     } catch (error) {
-      if (!(error instanceof Skip)) throw error;
-      unsupported.push({ instruction: name, reason: error.message });
+      unsupported.push({ instruction: name, reason: why(error) });
     }
   }
 

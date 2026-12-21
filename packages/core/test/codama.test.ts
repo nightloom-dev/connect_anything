@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as spl from '@solana/spl-token';
 import { Keypair, PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, SYSVAR_RENT_PUBKEY, SystemProgram, type TransactionInstruction } from '@solana/web3.js';
-import { buildInstruction, parseIdl, resolveAccounts, type CodamaIdl } from '../src/index.ts';
+import { buildInstruction, isCodamaIdl, parseIdl, resolveAccounts, type CodamaIdl } from '../src/index.ts';
 
 // The Codama IDLs published at the root of solana-program/token and solana-program/token-2022.
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.codama.json`, import.meta.url), 'utf8'));
@@ -174,4 +174,41 @@ test('Codama: a file without its program address takes the program id, and witho
     await assert.rejects(parseIdl(bare), /^Error: This Codama IDL has no program address \(program\.publicKey\): pass the program id$/);
     assert.equal((await parseIdl(bare, { programId: spl.TOKEN_PROGRAM_ID.toBase58() })).address, spl.TOKEN_PROGRAM_ID.toBase58());
   }
+});
+
+test('Codama: a malformed file is refused as a whole, a malformed instruction only on its own', async () => {
+  assert.equal(isCodamaIdl({ kind: 'rootNode', program: null }), false);
+  await assert.rejects(parseIdl({ kind: 'rootNode', program: null }), /^Error: Not an Anchor IDL/);
+  const program = { name: 'demo', publicKey: spl.TOKEN_PROGRAM_ID.toBase58(), instructions: [] as unknown[] };
+  for (const [broken, reason] of [
+    [{ instructions: 'x' }, 'program.instructions is not a list'],
+    [{ definedTypes: {} }, 'program.definedTypes is not a list'],
+    [{ name: 5 }, 'program.name is not a string'],
+    [{ publicKey: 5 }, 'program.publicKey is not a string'],
+  ] as const) {
+    await assert.rejects(parseIdl({ kind: 'rootNode', program: { ...program, ...broken } }), new RegExp(`^Error: Not an Anchor IDL, nor a well-formed Codama one: ${reason.replace('.', '\\.')}$`));
+  }
+
+  const u8 = { kind: 'numberTypeNode', format: 'u8', endian: 'le' };
+  const discriminator = { kind: 'instructionArgumentNode', name: 'discriminator', type: u8, defaultValue: { kind: 'numberValueNode', number: 1 }, defaultValueStrategy: 'omitted' };
+  const ix = (name: string, value?: object, more: object = {}) => ({ kind: 'instructionNode', name, accounts: [], arguments: [discriminator, ...(value ? [{ kind: 'instructionArgumentNode', name: 'value', type: value }] : [])], ...more });
+  const idl = (await parseIdl({
+    kind: 'rootNode',
+    program: {
+      ...program,
+      definedTypes: [{ kind: 'definedTypeNode', name: 'noFields', type: { kind: 'structTypeNode' } }, null],
+      instructions: [
+        ix('fine', u8),
+        ix('noAccounts', u8, { accounts: undefined }),
+        ix('sizeNotCount', { kind: 'arrayTypeNode', item: u8, size: 4 }),
+        ix('structWithoutFields', { kind: 'definedTypeLinkNode', name: 'noFields' }),
+        null,
+      ],
+    },
+  })) as CodamaIdl;
+  assert.deepEqual(idl.instructions.map(i => i.name), ['fine']);
+  assert.deepEqual(idl.unsupported.map(u => u.instruction), ['no_accounts', 'size_not_count', 'struct_without_fields', 'instruction 5']);
+  assert.ok(idl.unsupported.every(u => typeof u.reason === 'string' && u.reason.length > 0));
+  assert.match(idl.unsupported[0].reason, /^a node it cannot read \(/);
+  assert.match(idl.unsupported[2].reason, /^type noFields: a node it cannot read \(/);
 });
