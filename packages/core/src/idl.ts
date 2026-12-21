@@ -313,9 +313,15 @@ export function wireAccounts<T extends AccountInput>(idl: Idl, ixName: string, a
   return accounts.slice(0, first);
 }
 
+/**
+ * A converter's mark on an instruction, never Anchor's: the remaining accounts its program cannot do without, as the
+ * IDL names them (`Signers`, `Source Accounts (writable)`). buildInstruction refuses the instruction without any.
+ */
+export type RequiresRemaining = { requires_remaining?: string };
+
 /** `accounts` follow the IDL order, as resolveAccounts returns them; any extra ones go last as remaining accounts. */
 export function buildInstruction(idl: Idl, ixName: string, args: Record<string, unknown>, accounts: readonly AccountInput[]): TransactionInstruction {
-  const ix = findInstruction(idl, ixName);
+  const ix: IdlInstruction & RequiresRemaining = findInstruction(idl, ixName);
   const names = flatten(ix.accounts).map(account => account.path);
   if (accounts.length < names.length) throw new Error(`${ixName}: expected ${names.length} accounts, got ${accounts.length}`);
   const keys = wireAccounts(idl, ixName, accounts);
@@ -323,6 +329,7 @@ export function buildInstruction(idl: Idl, ixName: string, args: Record<string, 
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
 
   const values = coerce({ kind: 'struct', fields: argFields(idl, ixName) }, args, ixName);
+  if (ix.requires_remaining && keys.length === names.length) throw new Error(`${ixName}: add remaining accounts: ${ix.requires_remaining}`);
   return new TransactionInstruction({
     programId: new PublicKey(idl.address),
     keys: keys.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),

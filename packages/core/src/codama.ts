@@ -160,6 +160,11 @@ export function codamaToAnchor(root: Node): CodamaIdl {
       const later = rest.find(arg => arg.defaultValueStrategy === 'omitted');
       if (later) skip(`constant argument ${later.name} after the data`);
 
+      // Remaining accounts the program needs come from the form's remaining accounts, which only the intermediary signs.
+      const needed: Node[] = (ix.remainingAccounts ?? []).filter((node: Node) => !node.isOptional);
+      if (needed.some(node => node.isSigner)) skip('remaining accounts that must sign');
+      const requires = needed.map(node => `${node.display?.label ?? node.value?.name ?? 'accounts'}${node.isWritable ? ' (writable)' : ''}`).join(', ');
+
       const accounts: Node[] = ix.accounts;
       // The program reads an optional account only if it is there, where Anchor would put the program id. Trailing
       // unset ones are left out at build time (omit_unset_optional); which ones in the middle a program expects depends
@@ -177,6 +182,7 @@ export function codamaToAnchor(root: Node): CodamaIdl {
         accounts: accounts.map(account),
         args: rest.map(arg => ({ name: snake(arg.name), docs: arg.docs?.length ? arg.docs : undefined, type: type(arg.type) })),
         ...(omitted && { omit_unset_optional: true }),
+        ...(requires && { requires_remaining: requires }),
       } as Idl['instructions'][number]);
     } catch (error) {
       if (!(error instanceof Skip)) throw error;

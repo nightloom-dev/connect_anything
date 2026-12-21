@@ -139,3 +139,30 @@ test('Codama: trailing optional accounts the program expects left out are kept, 
   assert.deepEqual(syncNative(), [source.toBase58()]);
   assert.deepEqual(syncNative({ rent: SYSVAR_RENT_PUBKEY.toBase58() }), [source.toBase58(), SYSVAR_RENT_PUBKEY.toBase58()]);
 });
+
+test('Codama: remaining accounts the program needs are asked for, and build like @solana/spl-token', async () => {
+  const token2022 = await parseIdl(fixture('spl_token_2022'));
+  const needs = (name: string) => (token2022.instructions.find(ix => ix.name === name) as { requires_remaining?: string }).requires_remaining;
+  assert.equal(needs('withdraw_withheld_tokens_from_accounts'), 'Source Accounts (writable)');
+  assert.equal(needs('harvest_withheld_tokens_to_mint'), 'Source Accounts (writable)');
+  assert.equal(needs('initialize_multisig2'), 'Signers');
+  assert.equal(needs('transfer'), undefined, 'optional multisig signers are not asked for');
+
+  const signers = [delegate, destination];
+  for (const [file, programId] of [
+    ['spl_token', spl.TOKEN_PROGRAM_ID],
+    ['spl_token_2022', spl.TOKEN_2022_PROGRAM_ID],
+  ] as const) {
+    const idl = await parseIdl(fixture(file));
+    const named = resolveAccounts(idl, 'initialize_multisig', { m: 2 }, { intermediary: owner.toBase58(), inputs: { multisig: source.toBase58() } });
+    assert.throws(() => buildInstruction(idl, 'initialize_multisig', { m: 2 }, named), /^Error: initialize_multisig: add remaining accounts: Signers$/);
+    const built = buildInstruction(idl, 'initialize_multisig', { m: 2 }, [...named, ...signers.map(pubkey => ({ pubkey, isSigner: false, isWritable: false }))]);
+    const expected = spl.createInitializeMultisigInstruction(source, signers, 2, programId);
+    assert.equal(built.data.toString('hex'), expected.data.toString('hex'), file);
+    assert.deepEqual(
+      built.keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]),
+      expected.keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]),
+      file,
+    );
+  }
+});
