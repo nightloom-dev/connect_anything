@@ -17,6 +17,8 @@ const RECORDED = [
   ['create_metadata_account_v3', 'create_metadata_account_v3'],
   ['create-mint-verify', 'create'],
   ['create-mint-verify', 'verify'],
+  ['update_metadata_account_v2', 'update_metadata_account_v2'],
+  ['collect', 'collect'],
 ];
 
 const recorded = (fixture: string, discriminant: number) =>
