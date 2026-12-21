@@ -211,6 +211,10 @@ export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
     metadata: { name: snake(program.name), version: program.version ?? '0.0.0', spec: '0.1.0', description: 'Converted from a Codama IDL' },
     instructions,
     types: [...types.values()].filter((t): t is IdlTypeDef => !(t instanceof Skip)),
+    // The simulator names a failed step's custom error from these, as it does for Anchor and Shank programs.
+    errors: (Array.isArray(program.errors) ? program.errors : [])
+      .filter((e: any) => Number.isInteger(e?.code) && typeof e?.name === 'string')
+      .map((e: any) => ({ code: e.code, name: e.name, msg: typeof e.message === 'string' ? e.message : undefined })),
     unsupported,
   };
 }
