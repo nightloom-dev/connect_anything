@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BorshInstructionCoder } from '@coral-xyz/anchor';
-import { Keypair } from '@solana/web3.js';
-import { buildInstruction, isShankIdl, parseIdl, shankToAnchor } from '../src/index.ts';
+import { Keypair, SYSVAR_RENT_PUBKEY } from '@solana/web3.js';
+import { buildInstruction, isShankIdl, parseIdl, resolveAccounts, shankToAnchor } from '../src/index.ts';
 import { flatten } from '../src/idl.ts';
 import { recordedInstructions } from './recorded.ts';
 
@@ -95,4 +95,22 @@ test('a Shank IDL needs a program id, and a discriminant or type it cannot write
   const { idl, unsupported } = shankToAnchor(odd);
   assert.deepEqual(unsupported.map(u => u.instruction), ['Wide', 'Pair']);
   assert.deepEqual(idl.instructions[0].discriminator, [2, 1]);
+});
+
+test('an optional signer signs when it is the intermediary: the update authority of a real CreateMetadataAccountV3', () => {
+  const { idl } = shankToAnchor(SHANK);
+  const real = recorded('create_metadata_account_v3', 33);
+  const args = new BorshInstructionCoder(idl).decode(real.data)!.data as Record<string, unknown>;
+  const [metadata, mint, payer, , , systemProgram] = real.accounts.map(a => a.pubkey);
+  const build = (updateAuthority: string) => {
+    const inputs = { metadata, mint, update_authority: updateAuthority, system_program: systemProgram, rent: SYSVAR_RENT_PUBKEY.toBase58() };
+    const accounts = resolveAccounts(idl, 'create_metadata_account_v3', args, { intermediary: payer, inputs });
+    return buildInstruction(idl, 'create_metadata_account_v3', args, accounts);
+  };
+  // As on mainnet: the payer is the mint authority and the update authority too, and signs as all three.
+  const signed = build(payer);
+  assert.deepEqual(signed.keys.slice(2, 5).map(k => [k.pubkey.toBase58(), k.isSigner]), [[payer, true], [payer, true], [payer, true]]);
+  assert.equal(signed.data.toString('hex'), real.data.toString('hex'));
+  const other = Keypair.generate().publicKey.toBase58();
+  assert.deepEqual([build(other).keys[4].pubkey.toBase58(), build(other).keys[4].isSigner], [other, false]);
 });

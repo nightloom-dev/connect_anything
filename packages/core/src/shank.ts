@@ -91,8 +91,11 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
         // With the legacy strategy an absent optional account is left out of the list, which Anchor cannot say; the
         // bytes are only the same when every account is there, so such accounts become required.
         const optional = Boolean(a.isOptional ?? a.optional) && !ix.legacyOptionalAccountsStrategy;
-        const docs = [...(a.docs ?? (a.desc ? [a.desc] : [])), ...(a.isOptionalSigner ? ['Signs only in some cases.'] : [])];
-        return { name: snake(a.name), docs, writable: Boolean(a.isMut), signer: Boolean(a.isSigner), optional };
+        // An optional signer is what the program accepts signed or not, and it signs when it can: resolveAccounts signs it
+        // when it is the intermediary, the only key that signs here.
+        const optionalSigner = Boolean(a.isOptionalSigner) && !a.isSigner;
+        const docs = [...(a.docs ?? (a.desc ? [a.desc] : [])), ...(optionalSigner ? ['Signs when it is the intermediary.'] : [])];
+        return { name: snake(a.name), docs, writable: Boolean(a.isMut), signer: Boolean(a.isSigner), optional, ...(optionalSigner && { optionalSigner }) };
       });
       const args = ix.args.map((arg: Json) => ({ name: snake(arg.name), docs: arg.docs, type: type(arg.type) }));
       return [{ name: snake(ix.name), docs: ix.docs ?? [], discriminator, accounts, args }];
