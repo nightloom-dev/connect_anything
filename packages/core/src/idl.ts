@@ -287,7 +287,8 @@ export function coerce(type: FieldType, value: unknown, path: string): unknown {
   }
 }
 
-export type AccountInput = { pubkey: string | PublicKey | null; isSigner: boolean; isWritable: boolean };
+/** `refused` is resolveAccounts' word that this account cannot go in as it stands, and buildInstruction throws it. */
+export type AccountInput = { pubkey: string | PublicKey | null; isSigner: boolean; isWritable: boolean; refused?: string };
 
 /**
  * A converter's mark on an instruction, never Anchor's: its program wants an unset optional account left out of the
@@ -327,6 +328,8 @@ export function buildInstruction(idl: Idl, ixName: string, args: Record<string, 
   const keys = wireAccounts(idl, ixName, accounts);
   const missing = keys.flatMap((account, index) => (account.pubkey ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
+  const refused = keys.find(account => account.refused);
+  if (refused) throw new Error(`${ixName}: ${refused.refused}`);
 
   const values = coerce({ kind: 'struct', fields: argFields(idl, ixName) }, args, ixName);
   if (ix.requires_remaining && accounts.length === names.length) throw new Error(`${ixName}: add remaining accounts: ${ix.requires_remaining}`);

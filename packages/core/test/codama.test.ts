@@ -132,6 +132,11 @@ test('Codama: trailing optional accounts the program expects left out are kept, 
   assert.deepEqual(keys(), required, 'both left out unless asked for');
   assert.deepEqual(keys({ payer: owner.toBase58(), system_program: system }), [...required, [owner.toBase58(), true, true], [system, false, false]], 'both set');
   assert.throws(() => keys({ system_program: system }), /payer is left out but system_program after it is not/);
+  const ownWallet = Keypair.generate().publicKey.toBase58();
+  assert.throws(
+    () => keys({ payer: ownWallet, system_program: system }),
+    /^Error: configure_confidential_transfer_account_with_registry: payer signs, and Connect signs only as the intermediary: use the intermediary or leave it out$/,
+  );
 
   // A default does not fill such an account either: sync_native's rent sysvar goes only when asked for.
   const syncNative = (more: Record<string, string> = {}) =>

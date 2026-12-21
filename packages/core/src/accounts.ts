@@ -23,6 +23,8 @@ export type ResolvedAccount = {
   optional: boolean;
   docs?: string[];
   derived?: Derived;
+  /** Why the account cannot go in as it stands: buildInstruction refuses it with this. */
+  refused?: string;
 };
 
 export type ResolveContext = {
@@ -265,6 +267,9 @@ export function resolveAccounts(idl: Idl, ixName: string, args: Record<string, u
       optional: !!optional,
       docs,
       derived,
+      // Connect signs only as the intermediary, so an account the IDL makes sign can be nothing else. An input or a hint
+      // can still name another key in an optional one, and the form says so before anything is built.
+      ...(signer && pubkey && pubkey !== intermediary && { refused: `${flat.path} signs, and Connect signs only as the intermediary: use the intermediary${optional ? ' or leave it out' : ''}` }),
     };
   });
 }
