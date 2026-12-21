@@ -1186,7 +1186,7 @@ test('an instruction marked omit_unset_optional leaves its trailing unset option
   ]);
   const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true }] } as unknown as Idl;
   const other = Keypair.generate().publicKey.toBase58();
-  const resolved = (of: Idl, hints: AccountHints) => resolveAccounts(of, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other } }, hints);
+  const resolved = (of: Idl, hints: AccountHints) => resolveAccounts(of, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other, payer: ANY_KEY } }, hints);
   const keys = (of: Idl, hints: AccountHints, remaining: AccountInput[] = []) =>
     buildInstruction(of, 'ix', {}, [...resolved(of, hints), ...remaining]).keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]);
   const [target, extra, payer] = [
@@ -1210,4 +1210,40 @@ test('an instruction marked omit_unset_optional leaves its trailing unset option
   const meta = { id: 'a', intent: 'b', title: 'c', destination: { chain: 'sol' as const, assetId: 'x' }, intermediary: ANY_KEY };
   const code = toRecipeCode([{ idl, ixName: 'ix', args: {}, accounts: resolved(idl, { payer: null }) }], meta);
   assert.deepEqual(code.match(/^ +account\(.*$/gm)?.map(line => line.trim()), [`account(${JSON.stringify(other)}, false, true), // target`, `account(${JSON.stringify(other)}, false, true), // extra`]);
+});
+
+test('in an instruction marked omit_unset_optional, only a hint or input sets an optional account', () => {
+  const plain = handIdl([
+    { name: 'target', writable: true },
+    { name: 'payer', optional: true, signer: true, writable: true },
+    { name: 'fixed', optional: true, address: KLEND },
+  ]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const rows = (of: Idl, inputs: Record<string, string> = {}, hints: AccountHints = {}) =>
+    resolveAccounts(of, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, ...inputs } }, hints).map(row => [row.pubkey, row.isSigner, row.source]);
+
+  assert.deepEqual(rows(plain), [[other, false, 'input'], [ANY_KEY, true, 'auto'], [KLEND, false, 'auto']], 'unmarked: filled as before');
+  assert.deepEqual(rows(idl), [[other, false, 'input'], [KLEND, false, 'input'], [KLEND, false, 'input']], 'marked: left unset');
+  assert.deepEqual(rows(idl, { payer: ANY_KEY }, { fixed: other }), [[other, false, 'input'], [ANY_KEY, true, 'input'], [other, false, 'recipe']]);
+});
+
+test('remaining accounts an instruction requires are asked for even when trailing optional ones are left out', () => {
+  const plain = handIdl([{ name: 'target', writable: true }, { name: 'extra', optional: true }]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true, requires_remaining: 'Sources' }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const accounts = resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other } });
+  assert.equal(accounts[1].pubkey, KLEND, 'extra is unset');
+  assert.throws(() => buildInstruction(idl, 'ix', {}, accounts), /^Error: ix: add remaining accounts: Sources$/);
+  assert.equal(buildInstruction(idl, 'ix', {}, [...resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other } }), { pubkey: other, isSigner: false, isWritable: true }]).keys.length, 3);
+});
+
+test('a required account without an address is reported before an optional one left out ahead of it', () => {
+  const plain = handIdl([{ name: 'a' }, { name: 'opt', optional: true }, { name: 'b' }]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const build = (inputs: Record<string, string>) => buildInstruction(idl, 'ix', {}, resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs }));
+  assert.throws(() => build({ a: other }), /^Error: ix: no address for b$/);
+  assert.throws(() => build({ a: other, b: other }), /^Error: ix: opt is left out but b after it is not, and this program reads accounts by position: set opt too$/);
+  assert.equal(build({ a: other, opt: other, b: other }).keys.length, 3);
 });

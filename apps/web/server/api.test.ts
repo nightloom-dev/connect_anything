@@ -164,6 +164,28 @@ test('POST /api/idl/parse lists the instructions a converter skipped, and only t
   assert.deepEqual((await post(base, '/api/idl/parse', { ...KLEND_IDL, unsupported: 'none' })).body.unsupported, []);
 });
 
+test('POST /api/idl/parse asks for the program id of a Codama IDL without one', async () => {
+  const base = await app();
+  const { program, ...root } = coreFixture('spl_token.codama.json');
+  const bare = { ...root, program: { ...program, publicKey: '' } };
+  const refused = await post(base, '/api/idl/parse', bare);
+  assert.deepEqual([refused.status, refused.body.upload], [422, true]);
+  assert.match(refused.body.error, /no program address \(program\.publicKey\): pass the program id/);
+  assert.equal((await post(base, `/api/idl/parse?programId=${program.publicKey}`, bare)).body.idl.address, program.publicKey);
+});
+
+test('POST /api/idl/parse refuses a malformed Codama file and lists a malformed instruction as unsupported', async () => {
+  const base = await app();
+  const { program, ...root } = coreFixture('spl_token.codama.json');
+  const broken = await post(base, '/api/idl/parse', { ...root, program: { ...program, instructions: 'x' } });
+  assert.deepEqual([broken.status, broken.body.upload], [422, true]);
+  assert.match(broken.body.error, /nor a well-formed Codama one: program\.instructions is not a list/);
+
+  const odd = await post(base, '/api/idl/parse', { ...root, program: { ...program, instructions: [...program.instructions, { ...program.instructions[0], name: 'odd', accounts: undefined }] } });
+  assert.equal(odd.status, 200);
+  assert.ok(odd.body.unsupported.some((u: { instruction: string }) => u.instruction === 'odd'));
+});
+
 test('POST /api/idl/parse refuses what is not a modern IDL', async () => {
   const base = await app();
   const legacy = await post(base, '/api/idl/parse', { name: 'old', instructions: [{ name: 'a', accounts: [], args: [] }] });
