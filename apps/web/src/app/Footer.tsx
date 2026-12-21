@@ -91,7 +91,8 @@ export function Footer() {
         <div className="mt-10 flex flex-col gap-1.5 border-t border-text pt-4 font-mono text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {new Date().getFullYear()} Connect Anything · Made by{' '}
-            <a href="https://nightloom-dev.com" target="_blank" rel="noreferrer" className={link}>
+            {/* A link inside a line of text needs more than color to stand out (axe link-in-text-block). */}
+            <a href="https://nightloom-dev.com" target="_blank" rel="noreferrer" className={`${link} underline`}>
               Nightloom Development
             </a>
           </p>
