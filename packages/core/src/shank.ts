@@ -88,9 +88,7 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
       const discriminator = Array.from({ length: size }, (_, i) => (value >> (8 * i)) & 0xff);
       const accounts = ix.accounts.map((a: Json) => {
         if ('accounts' in a) throw new Skip('account groups are not read from Shank IDLs');
-        // With the legacy strategy an absent optional account is left out of the list, which Anchor cannot say; the
-        // bytes are only the same when every account is there, so such accounts become required.
-        const optional = Boolean(a.isOptional ?? a.optional) && !ix.legacyOptionalAccountsStrategy;
+        const optional = Boolean(a.isOptional ?? a.optional);
         // An optional signer is what the program accepts signed or not, and it signs when it can: resolveAccounts signs it
         // when it is the intermediary, the only key that signs here.
         const optionalSigner = Boolean(a.isOptionalSigner) && !a.isSigner;
@@ -98,7 +96,9 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
         return { name: snake(a.name), docs, writable: Boolean(a.isMut), signer: Boolean(a.isSigner), optional, ...(optionalSigner && { optionalSigner }) };
       });
       const args = ix.args.map((arg: Json) => ({ name: snake(arg.name), docs: arg.docs, type: type(arg.type) }));
-      return [[ix.name, { name: snake(ix.name), docs: ix.docs ?? [], discriminator, accounts, args }]];
+      // With the legacy strategy an absent optional account is left out of the list, where Anchor puts the program id.
+      const omit = ix.legacyOptionalAccountsStrategy ? { omit_unset_optional: true } : {};
+      return [[ix.name, { name: snake(ix.name), docs: ix.docs ?? [], discriminator, accounts, args, ...omit }]];
     } catch (error) {
       if (!(error instanceof Skip)) throw error;
       unsupported.push({ instruction: ix.name, reason: error.message });

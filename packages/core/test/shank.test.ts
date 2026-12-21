@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BorshCoder, BorshInstructionCoder } from '@coral-xyz/anchor';
-import { Keypair, SYSVAR_RENT_PUBKEY } from '@solana/web3.js';
+import { Keypair } from '@solana/web3.js';
 import { buildInstruction, isShankIdl, parseIdl, resolveAccounts, shankToAnchor } from '../src/index.ts';
 import { flatten } from '../src/idl.ts';
 import { recordedInstructions } from './recorded.ts';
@@ -34,11 +34,13 @@ test('parseIdl reads a Shank IDL locally, with its own discriminants and the con
   const accounts = flatten(ix.accounts).map(({ account }) => [account.name, account.writable, account.signer, account.optional]);
   assert.deepEqual(accounts[0], ['metadata', true, false, false]);
   assert.deepEqual(accounts[2], ['mint_authority', false, true, false]);
-  // Legacy optional accounts strategy: rent is left out when absent, so it is required here.
-  assert.deepEqual(accounts[6], ['rent', false, false, false]);
-  // Without the legacy strategy an optional account is an Anchor optional account.
+  // Legacy optional accounts strategy: rent stays optional, and the instruction says to leave it out when it is unset.
+  assert.deepEqual(accounts[6], ['rent', false, false, true]);
+  assert.equal((ix as { omit_unset_optional?: boolean }).omit_unset_optional, true);
+  // Without the legacy strategy an optional account is an Anchor optional account, with the program id in its place.
   const create = idl.instructions.find(i => i.name === 'create')!;
   assert.ok(flatten(create.accounts).some(({ account }) => account.optional));
+  assert.equal((create as { omit_unset_optional?: boolean }).omit_unset_optional, undefined);
 
   const fork = Keypair.generate().publicKey.toBase58();
   assert.equal((await parseIdl(JSON.stringify(SHANK), { programId: fork })).address, fork);
@@ -52,12 +54,11 @@ for (const [fixture, kind] of RECORDED) {
     const decoded = new BorshInstructionCoder(idl).decode(real.data);
     assert.equal(decoded?.name, kind);
     const names = flatten(ix.accounts);
-    // With the legacy optional accounts strategy a transaction leaves absent trailing accounts out. The converted IDL
-    // asks for all of them, so those must be exactly the Shank-optional ones; anything stands in for them here.
-    const shankIx = SHANK.instructions.find((i: any) => i.discriminant.value === real.data[0]);
+    // With the legacy optional accounts strategy a transaction leaves absent trailing accounts out: those must be
+    // optional, and left unset they are left out again.
     const leftOut = names.slice(real.accounts.length);
-    assert.ok(leftOut.every((_, i) => shankIx.legacyOptionalAccountsStrategy && shankIx.accounts[real.accounts.length + i].isOptional), 'one account per IDL account, in order');
-    const accounts = [...real.accounts, ...leftOut.map(() => ({ pubkey: Keypair.generate().publicKey.toBase58(), isSigner: false, isWritable: false }))];
+    assert.ok(leftOut.every(({ account }) => account.optional && (ix as { omit_unset_optional?: boolean }).omit_unset_optional), 'one account per IDL account, in order');
+    const accounts = [...real.accounts, ...leftOut.map(() => ({ pubkey: null, isSigner: false, isWritable: false }))];
     names.slice(0, real.accounts.length).forEach(({ path, account }, i) => {
       const absent = real.accounts[i].pubkey === METADATA_PROGRAM; // an optional account left empty
       if (account.signer && !absent) assert.ok(real.accounts[i].isSigner, `${path} signs`);
@@ -66,9 +67,22 @@ for (const [fixture, kind] of RECORDED) {
     const built = buildInstruction(idl, kind, decoded!.data as Record<string, unknown>, accounts);
     assert.equal(built.programId.toBase58(), METADATA_PROGRAM);
     assert.equal(built.data.toString('hex'), real.data.toString('hex'));
-    assert.deepEqual(built.keys.map(k => k.pubkey.toBase58()), accounts.map(a => a.pubkey));
+    assert.deepEqual(built.keys.map(k => k.pubkey.toBase58()), real.accounts.map(a => a.pubkey));
   });
 }
+
+test('VerifyCollection without a collection authority record leaves it out, and with one passes it', () => {
+  const { idl } = shankToAnchor(SHANK);
+  const [intermediary, ...keys] = Array.from({ length: 6 }, () => Keypair.generate().publicKey.toBase58());
+  const [metadata, collectionMint, collection, masterEdition, record] = keys;
+  const inputs = { metadata, collection_mint: collectionMint, collection, collection_master_edition_account: masterEdition };
+  const build = (more: Record<string, string>) =>
+    buildInstruction(idl, 'verify_collection', {}, resolveAccounts(idl, 'verify_collection', {}, { intermediary, inputs: { ...inputs, ...more } }));
+  const wire = [metadata, intermediary, intermediary, collectionMint, collection, masterEdition];
+  const without = build({});
+  assert.deepEqual([without.data.toString('hex'), without.keys.map(k => k.pubkey.toBase58())], ['12', wire]);
+  assert.deepEqual(build({ collection_authority_record: record }).keys.map(k => k.pubkey.toBase58()), [...wire, record]);
+});
 
 test('an instruction without exact Borsh bytes is left out and listed: real Transfer and Mint with a hashMap argument', () => {
   const { idl, unsupported } = shankToAnchor(SHANK);
@@ -103,14 +117,14 @@ test('an optional signer signs when it is the intermediary: the update authority
   const args = new BorshInstructionCoder(idl).decode(real.data)!.data as Record<string, unknown>;
   const [metadata, mint, payer, , , systemProgram] = real.accounts.map(a => a.pubkey);
   const build = (updateAuthority: string) => {
-    const inputs = { metadata, mint, update_authority: updateAuthority, system_program: systemProgram, rent: SYSVAR_RENT_PUBKEY.toBase58() };
+    const inputs = { metadata, mint, update_authority: updateAuthority, system_program: systemProgram };
     const accounts = resolveAccounts(idl, 'create_metadata_account_v3', args, { intermediary: payer, inputs });
     return buildInstruction(idl, 'create_metadata_account_v3', args, accounts);
   };
   // As on mainnet: the payer is the mint authority and the update authority too, and signs as all three.
   const signed = build(payer);
   assert.deepEqual(signed.keys.slice(2, 5).map(k => [k.pubkey.toBase58(), k.isSigner]), [[payer, true], [payer, true], [payer, true]]);
-  assert.equal(signed.data.toString('hex'), real.data.toString('hex'));
+  assert.deepEqual([signed.data, signed.keys.map(k => k.pubkey.toBase58())], [real.data, real.accounts.map(a => a.pubkey)]);
   const other = Keypair.generate().publicKey.toBase58();
   assert.deepEqual([build(other).keys[4].pubkey.toBase58(), build(other).keys[4].isSigner], [other, false]);
 });
