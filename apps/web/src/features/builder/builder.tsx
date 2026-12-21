@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { useExecution } from '@aurora-is-near/intents-connect/react';
-import { argFields, buildInstruction, flatten, listInstructions, type Idl, type SimResult } from '@connect-anything/core';
+import { argFields, buildInstruction, flatten, listInstructions, skippedInstructions, type Idl, type SimResult } from '@connect-anything/core';
 import { ArrowRight, CircleCheck, ListPlus, Play, Plus, SquareMousePointer } from 'lucide-react';
 import { checkCompat, issueText } from '../../compat.ts';
 import { bySymbol, fromAtomic, toAtomic, type Token, type TokenList } from '../../connect.ts';
@@ -14,7 +14,7 @@ import { breakable } from './breakable.tsx';
 import { EXAMPLES, exampleOf, loadExample, loadReady } from './examples.ts';
 import { ExportTabs } from './ExportPanel.tsx';
 import { Labeled, type KeyPicks } from './FieldInput.tsx';
-import { InstructionPicker, ProgramBar, type InstructionOption } from './InstructionPicker.tsx';
+import { InstructionPicker, ProgramBar, SkippedInstructions, type InstructionOption } from './InstructionPicker.tsx';
 import { KNOWN, suggestionsFor, type QuickPick } from './known.ts';
 import { Examples, HowItWorks, ProgramForm, ReadyRecipes, RecentPrograms } from './ProgramStep.tsx';
 import { Readiness, type ReadinessItem } from './Readiness.tsx';
@@ -433,6 +433,7 @@ function InstructionScreen({ idl, idls, list, targets, token, onTarget, steps, o
             <>
               <ProgramBar name={idl.metadata?.name ?? 'Program'} address={idl.address} onBack={onBack} />
               {instructions.length === 0 ? <Alert>This IDL has no instructions.</Alert> : <InstructionPicker options={options} value={ixName} onChange={setChosen} />}
+              <SkippedInstructions skipped={skippedInstructions(idl)} />
               {ixName && !token && <Alert>Pick the token the recipe receives first: the accounts depend on it.</Alert>}
               {ixName && token && (
                 <ErrorBoundary key={`${idl.address} ${ixName}`} fallback={idlFailure}>

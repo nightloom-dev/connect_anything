@@ -114,6 +114,16 @@ export const listInstructions = (idl: Idl): IxInfo[] =>
   idl.instructions.map(ix => ({ name: ix.name, docs: ix.docs, args: ix.args.length, accounts: flatten(ix.accounts).length }));
 
 /**
+ * The instructions a converter left out of the IDL, and why. `unsupported` is a converter's field, never Anchor's, and
+ * an uploaded file can put anything there: only entries with a string name and reason count.
+ */
+export function skippedInstructions(idl: Idl): { instruction: string; reason: string }[] {
+  const list: unknown = (idl as { unsupported?: unknown }).unsupported;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap(item => (typeof item?.instruction === 'string' && typeof item.reason === 'string' ? [{ instruction: item.instruction, reason: item.reason }] : []));
+}
+
+/**
  * The form for one value, as data. What each kind takes from the form: int a decimal string or a number
  * (big ones become BN), float the same, bytes and u8 lists a hex string, an enum its variant name or
  * { Variant: { ...fields } }, an empty option null, a tuple its fields named "0", "1".

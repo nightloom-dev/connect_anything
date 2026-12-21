@@ -7,6 +7,7 @@ export {
   listInstructions,
   loadIdl,
   parseIdl,
+  skippedInstructions,
   type AccountInput,
   type Field,
   type FieldType,
