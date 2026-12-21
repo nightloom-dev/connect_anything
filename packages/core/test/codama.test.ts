@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as spl from '@solana/spl-token';
-import { Keypair, PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, type TransactionInstruction } from '@solana/web3.js';
+import { Keypair, PublicKey, SYSVAR_INSTRUCTIONS_PUBKEY, SYSVAR_RENT_PUBKEY, SystemProgram, type TransactionInstruction } from '@solana/web3.js';
 import { buildInstruction, parseIdl, resolveAccounts, type CodamaIdl } from '../src/index.ts';
 
 // The Codama IDLs published at the root of solana-program/token and solana-program/token-2022.
@@ -15,7 +15,7 @@ const inputs = Object.fromEntries(
   Object.entries({ source, destination, mint, delegate, token: destination, account: source, owned: source }).map(([k, v]) => [k, v.toBase58()]),
 );
 
-type Case = [name: string, args: Record<string, unknown>, official: (programId: PublicKey) => TransactionInstruction];
+type Case = [name: string, args: Record<string, unknown>, official: (programId: PublicKey) => TransactionInstruction, hints?: Record<string, null>];
 const CASES: Case[] = [
   ['transfer', { amount: amount.toString() }, p => spl.createTransferInstruction(source, destination, owner, amount, [], p)],
   ['transfer_checked', { amount: amount.toString(), decimals: 6 }, p => spl.createTransferCheckedInstruction(source, mint, destination, owner, amount, 6, [], p)],
@@ -23,7 +23,8 @@ const CASES: Case[] = [
   ['mint_to', { amount: amount.toString() }, p => spl.createMintToInstruction(mint, destination, owner, amount, [], p)],
   ['burn', { amount: amount.toString() }, p => spl.createBurnInstruction(source, mint, owner, amount, [], p)],
   ['close_account', {}, p => spl.createCloseAccountInstruction(source, destination, owner, [], p)],
-  ['sync_native', {}, p => spl.createSyncNativeInstruction(source, p)],
+  // The IDL gives its optional rent sysvar a default, which @solana/spl-token leaves out.
+  ['sync_native', {}, p => spl.createSyncNativeInstruction(source, p), { rent: null }],
   ['initialize_account3', { owner: owner.toBase58() }, p => spl.createInitializeAccount3Instruction(source, mint, owner, p)],
   // spl-token always writes the 32 key bytes after an option tag, so these match Borsh only with Some.
   ['initialize_mint', { decimals: 9, mint_authority: owner.toBase58(), freeze_authority: delegate.toBase58() }, p => spl.createInitializeMintInstruction(mint, 9, owner, delegate, p)],
@@ -37,8 +38,8 @@ for (const [file, programId] of [
   test(`Codama ${file}: instructions built from the converted IDL match @solana/spl-token byte for byte`, async () => {
     const idl = await parseIdl(JSON.stringify(fixture(file)));
     assert.equal(idl.address, programId.toBase58());
-    for (const [name, args, official] of CASES) {
-      const accounts = resolveAccounts(idl, name, args, { intermediary: owner.toBase58(), inputs });
+    for (const [name, args, official, hints] of CASES) {
+      const accounts = resolveAccounts(idl, name, args, { intermediary: owner.toBase58(), inputs }, hints);
       const built = buildInstruction(idl, name, args, accounts);
       const expected = official(programId);
       assert.equal(built.programId.toBase58(), expected.programId.toBase58(), name);
@@ -109,4 +110,31 @@ test('Codama: a key the IDL gives as a default fills its account until a hint or
   assert.deepEqual([typed.pubkey, typed.source], [contextState, 'input']);
   const hinted = slot({ instructions_sysvar_or_context_state: contextState });
   assert.deepEqual([hinted.pubkey, hinted.source], [contextState, 'recipe']);
+});
+
+test('Codama: trailing optional accounts the program expects left out are kept, and go on the wire only when set', async () => {
+  const idl = await parseIdl(fixture('spl_token_2022'));
+  const name = 'configure_confidential_transfer_account_with_registry';
+  const registry = Keypair.generate().publicKey.toBase58();
+  const system = SystemProgram.programId.toBase58();
+  const keys = (hints: Record<string, null> = {}, more: Record<string, string> = {}) =>
+    buildInstruction(idl, name, {}, resolveAccounts(idl, name, {}, { intermediary: owner.toBase58(), inputs: { ...inputs, elgamal_registry: registry, ...more } }, hints)).keys.map(k => [
+      k.pubkey.toBase58(),
+      k.isSigner,
+      k.isWritable,
+    ]);
+  const required = [
+    [destination.toBase58(), false, true],
+    [mint.toBase58(), false, false],
+    [registry, false, false],
+  ];
+  const payer = [owner.toBase58(), true, true];
+
+  assert.deepEqual(keys({ payer: null, system_program: null }), required, 'both left out: the accounts the converter used to keep');
+  assert.deepEqual(keys({}, { system_program: system }), [...required, payer, [system, false, false]], 'both set');
+  assert.deepEqual(keys(), [...required, payer], 'the payer is the intermediary, and the unset system program is left out');
+  assert.throws(() => keys({ payer: null }, { system_program: system }), /payer is left out but system_program after it is not/);
+
+  const rent = buildInstruction(idl, 'sync_native', {}, resolveAccounts(idl, 'sync_native', {}, { intermediary: owner.toBase58(), inputs })).keys;
+  assert.deepEqual(rent.map(k => k.pubkey.toBase58()), [source.toBase58(), SYSVAR_RENT_PUBKEY.toBase58()], 'a default fills a trailing optional one');
 });

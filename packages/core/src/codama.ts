@@ -160,15 +160,14 @@ export function codamaToAnchor(root: Node): CodamaIdl {
       const later = rest.find(arg => arg.defaultValueStrategy === 'omitted');
       if (later) skip(`constant argument ${later.name} after the data`);
 
-      let accounts: Node[] = ix.accounts;
-      // The program reads an optional account only if it is there, and Anchor would put the program id in its place.
-      // Trailing ones can simply be left out; one in the middle would shift the rest.
-      if (ix.optionalAccountStrategy === 'omitted') {
+      const accounts: Node[] = ix.accounts;
+      // The program reads an optional account only if it is there, where Anchor would put the program id. Trailing
+      // unset ones are left out at build time (omit_unset_optional); which ones in the middle a program expects depends
+      // on its data, so such an instruction is skipped.
+      const omitted = ix.optionalAccountStrategy === 'omitted';
+      if (omitted) {
         const firstOptional = accounts.findIndex(a => a.isOptional);
-        if (firstOptional !== -1) {
-          if (accounts.slice(firstOptional).some(a => !a.isOptional)) skip('optional account before a required one, which the program expects omitted');
-          accounts = accounts.slice(0, firstOptional);
-        }
+        if (firstOptional !== -1 && accounts.slice(firstOptional).some(a => !a.isOptional)) skip('optional account before a required one, which the program expects omitted');
       }
 
       instructions.push({
@@ -177,6 +176,7 @@ export function codamaToAnchor(root: Node): CodamaIdl {
         discriminator: constants.flatMap(constantBytes),
         accounts: accounts.map(account),
         args: rest.map(arg => ({ name: snake(arg.name), docs: arg.docs?.length ? arg.docs : undefined, type: type(arg.type) })),
+        ...(omitted && { omit_unset_optional: true }),
       } as Idl['instructions'][number]);
     } catch (error) {
       if (!(error instanceof Skip)) throw error;
