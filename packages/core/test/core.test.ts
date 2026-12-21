@@ -1227,3 +1227,13 @@ test('in an instruction marked omit_unset_optional, only a hint or input sets an
   assert.deepEqual(rows(idl), [[other, false, 'input'], [KLEND, false, 'input'], [KLEND, false, 'input']], 'marked: left unset');
   assert.deepEqual(rows(idl, { payer: ANY_KEY }, { fixed: other }), [[other, false, 'input'], [ANY_KEY, true, 'input'], [other, false, 'recipe']]);
 });
+
+test('remaining accounts an instruction requires are asked for even when trailing optional ones are left out', () => {
+  const plain = handIdl([{ name: 'target', writable: true }, { name: 'extra', optional: true }]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true, requires_remaining: 'Sources' }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const accounts = resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other } });
+  assert.equal(accounts[1].pubkey, KLEND, 'extra is unset');
+  assert.throws(() => buildInstruction(idl, 'ix', {}, accounts), /^Error: ix: add remaining accounts: Sources$/);
+  assert.equal(buildInstruction(idl, 'ix', {}, [...resolveAccounts(idl, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other } }), { pubkey: other, isSigner: false, isWritable: true }]).keys.length, 3);
+});

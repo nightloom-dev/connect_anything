@@ -329,7 +329,7 @@ export function buildInstruction(idl: Idl, ixName: string, args: Record<string, 
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
 
   const values = coerce({ kind: 'struct', fields: argFields(idl, ixName) }, args, ixName);
-  if (ix.requires_remaining && keys.length === names.length) throw new Error(`${ixName}: add remaining accounts: ${ix.requires_remaining}`);
+  if (ix.requires_remaining && accounts.length === names.length) throw new Error(`${ixName}: add remaining accounts: ${ix.requires_remaining}`);
   return new TransactionInstruction({
     programId: new PublicKey(idl.address),
     keys: keys.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),
