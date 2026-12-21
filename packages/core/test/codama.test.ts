@@ -23,8 +23,7 @@ const CASES: Case[] = [
   ['mint_to', { amount: amount.toString() }, p => spl.createMintToInstruction(mint, destination, owner, amount, [], p)],
   ['burn', { amount: amount.toString() }, p => spl.createBurnInstruction(source, mint, owner, amount, [], p)],
   ['close_account', {}, p => spl.createCloseAccountInstruction(source, destination, owner, [], p)],
-  // The IDL gives its optional rent sysvar a default, which @solana/spl-token leaves out.
-  ['sync_native', {}, p => spl.createSyncNativeInstruction(source, p), { rent: null }],
+  ['sync_native', {}, p => spl.createSyncNativeInstruction(source, p)],
   ['initialize_account3', { owner: owner.toBase58() }, p => spl.createInitializeAccount3Instruction(source, mint, owner, p)],
   // spl-token always writes the 32 key bytes after an option tag, so these match Borsh only with Some.
   ['initialize_mint', { decimals: 9, mint_authority: owner.toBase58(), freeze_authority: delegate.toBase58() }, p => spl.createInitializeMintInstruction(mint, 9, owner, delegate, p)],
@@ -117,8 +116,8 @@ test('Codama: trailing optional accounts the program expects left out are kept, 
   const name = 'configure_confidential_transfer_account_with_registry';
   const registry = Keypair.generate().publicKey.toBase58();
   const system = SystemProgram.programId.toBase58();
-  const keys = (hints: Record<string, null> = {}, more: Record<string, string> = {}) =>
-    buildInstruction(idl, name, {}, resolveAccounts(idl, name, {}, { intermediary: owner.toBase58(), inputs: { ...inputs, elgamal_registry: registry, ...more } }, hints)).keys.map(k => [
+  const keys = (more: Record<string, string> = {}) =>
+    buildInstruction(idl, name, {}, resolveAccounts(idl, name, {}, { intermediary: owner.toBase58(), inputs: { ...inputs, elgamal_registry: registry, ...more } })).keys.map(k => [
       k.pubkey.toBase58(),
       k.isSigner,
       k.isWritable,
@@ -128,13 +127,15 @@ test('Codama: trailing optional accounts the program expects left out are kept, 
     [mint.toBase58(), false, false],
     [registry, false, false],
   ];
-  const payer = [owner.toBase58(), true, true];
 
-  assert.deepEqual(keys({ payer: null, system_program: null }), required, 'both left out: the accounts the converter used to keep');
-  assert.deepEqual(keys({}, { system_program: system }), [...required, payer, [system, false, false]], 'both set');
-  assert.deepEqual(keys(), [...required, payer], 'the payer is the intermediary, and the unset system program is left out');
-  assert.throws(() => keys({ payer: null }, { system_program: system }), /payer is left out but system_program after it is not/);
+  // Neither is filled in on its own: the payer would make the program reallocate, which it can only do with the system program.
+  assert.deepEqual(keys(), required, 'both left out unless asked for');
+  assert.deepEqual(keys({ payer: owner.toBase58(), system_program: system }), [...required, [owner.toBase58(), true, true], [system, false, false]], 'both set');
+  assert.throws(() => keys({ system_program: system }), /payer is left out but system_program after it is not/);
 
-  const rent = buildInstruction(idl, 'sync_native', {}, resolveAccounts(idl, 'sync_native', {}, { intermediary: owner.toBase58(), inputs })).keys;
-  assert.deepEqual(rent.map(k => k.pubkey.toBase58()), [source.toBase58(), SYSVAR_RENT_PUBKEY.toBase58()], 'a default fills a trailing optional one');
+  // A default does not fill such an account either: sync_native's rent sysvar goes only when asked for.
+  const syncNative = (more: Record<string, string> = {}) =>
+    buildInstruction(idl, 'sync_native', {}, resolveAccounts(idl, 'sync_native', {}, { intermediary: owner.toBase58(), inputs: { ...inputs, ...more } })).keys.map(k => k.pubkey.toBase58());
+  assert.deepEqual(syncNative(), [source.toBase58()]);
+  assert.deepEqual(syncNative({ rent: SYSVAR_RENT_PUBKEY.toBase58() }), [source.toBase58(), SYSVAR_RENT_PUBKEY.toBase58()]);
 });
