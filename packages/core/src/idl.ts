@@ -276,18 +276,43 @@ export function coerce(type: FieldType, value: unknown, path: string): unknown {
 
 export type AccountInput = { pubkey: string | PublicKey | null; isSigner: boolean; isWritable: boolean };
 
+/**
+ * A converter's mark on an instruction, never Anchor's: its program wants an unset optional account left out of the
+ * keys (Codama optionalAccountStrategy 'omitted', Shank legacyOptionalAccountsStrategy), where Anchor puts the program
+ * id. Unset means no address or the program id, the stand-in resolveAccounts gives. Only a trailing run of them can
+ * go: one left out before an account that is there would shift that account into its place.
+ */
+export type OmitUnsetOptional = { omit_unset_optional?: boolean };
+
+/** The accounts that go on the wire: all of them, less the trailing unset optional ones a marked instruction leaves out. */
+export function wireAccounts<T extends AccountInput>(idl: Idl, ixName: string, accounts: readonly T[]): T[] {
+  const ix: IdlInstruction & OmitUnsetOptional = findInstruction(idl, ixName);
+  if (!ix.omit_unset_optional) return [...accounts];
+  const flat = flatten(ix.accounts);
+  const unset = accounts.map((account, index) => !!flat[index]?.account.optional && (!account.pubkey || String(account.pubkey) === idl.address));
+  const first = unset.indexOf(true);
+  if (first === -1) return [...accounts];
+  const later = unset.indexOf(false, first);
+  if (later !== -1) {
+    const name = (index: number) => flat[index]?.path ?? `remaining account ${index - flat.length}`;
+    throw new Error(`${ixName}: ${name(first)} is left out but ${name(later)} after it is not, and this program reads accounts by position: set ${name(first)} too`);
+  }
+  return accounts.slice(0, first);
+}
+
 /** `accounts` follow the IDL order, as resolveAccounts returns them; any extra ones go last as remaining accounts. */
 export function buildInstruction(idl: Idl, ixName: string, args: Record<string, unknown>, accounts: readonly AccountInput[]): TransactionInstruction {
   const ix = findInstruction(idl, ixName);
   const names = flatten(ix.accounts).map(account => account.path);
   if (accounts.length < names.length) throw new Error(`${ixName}: expected ${names.length} accounts, got ${accounts.length}`);
-  const missing = accounts.flatMap((account, index) => (account.pubkey ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
+  const keys = wireAccounts(idl, ixName, accounts);
+  const missing = keys.flatMap((account, index) => (account.pubkey ? [] : [names[index] ?? `remaining account ${index - names.length}`]));
   if (missing.length) throw new Error(`${ixName}: no address for ${missing.join(', ')}`);
 
   const values = coerce({ kind: 'struct', fields: argFields(idl, ixName) }, args, ixName);
   return new TransactionInstruction({
     programId: new PublicKey(idl.address),
-    keys: accounts.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),
+    keys: keys.map(({ pubkey, isSigner, isWritable }) => ({ pubkey: new PublicKey(pubkey!), isSigner, isWritable })),
     data: encodeArgs(idl, ix, values),
   });
 }

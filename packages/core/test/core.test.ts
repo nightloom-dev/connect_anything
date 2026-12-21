@@ -22,6 +22,7 @@ import {
   toRecipeCode,
   toSimRequest,
   type AccountHints,
+  type AccountInput,
   type FieldType,
   type Idl,
 } from '../src/index.ts';
@@ -1175,4 +1176,38 @@ test('test/recipe.sample.ts is the generated code, so that tsc --noEmit type-che
 test('npm test also runs the tests next to the sources', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(scripts.test, /\{src,test\}\/\*\*\/\*\.test\.ts/);
+});
+
+test('an instruction marked omit_unset_optional leaves its trailing unset optional accounts out, unmarked ones keep the program id', () => {
+  const plain = handIdl([
+    { name: 'target', writable: true },
+    { name: 'extra', optional: true, writable: true },
+    { name: 'payer', optional: true, signer: true, writable: true },
+  ]);
+  const idl = { ...plain, instructions: [{ ...plain.instructions[0], omit_unset_optional: true }] } as unknown as Idl;
+  const other = Keypair.generate().publicKey.toBase58();
+  const resolved = (of: Idl, hints: AccountHints) => resolveAccounts(of, 'ix', {}, { intermediary: ANY_KEY, inputs: { target: other, extra: other } }, hints);
+  const keys = (of: Idl, hints: AccountHints, remaining: AccountInput[] = []) =>
+    buildInstruction(of, 'ix', {}, [...resolved(of, hints), ...remaining]).keys.map(k => [k.pubkey.toBase58(), k.isSigner, k.isWritable]);
+  const [target, extra, payer] = [
+    [other, false, true],
+    [other, false, true],
+    [ANY_KEY, true, true],
+  ];
+
+  assert.deepEqual(keys(idl, {}), [target, extra, payer], 'all set');
+  assert.deepEqual(keys(idl, { payer: null }), [target, extra], 'the trailing unset one is left out');
+  assert.deepEqual(keys(idl, { extra: null, payer: null }), [target], 'and so is a trailing run of them');
+  const bare = (pubkey: string | null) => ({ pubkey, isSigner: false, isWritable: false });
+  assert.deepEqual(buildInstruction(idl, 'ix', {}, [bare(other), bare(null), bare(null)]).keys.length, 1, 'no address counts as unset');
+
+  assert.throws(() => keys(idl, { extra: null }), /^Error: ix: extra is left out but payer after it is not, and this program reads accounts by position: set extra too$/);
+  assert.throws(() => keys(idl, { payer: null }, [bare(other)]), /ix: payer is left out but remaining account 0 after it is not/);
+
+  assert.deepEqual(keys(plain, { extra: null }), [target, [KLEND, false, false], payer], 'unmarked: the program id stands in, as before');
+  assert.throws(() => buildInstruction(plain, 'ix', {}, [bare(other), bare(null), bare(null)]), /ix: no address for extra, payer/);
+
+  const meta = { id: 'a', intent: 'b', title: 'c', destination: { chain: 'sol' as const, assetId: 'x' }, intermediary: ANY_KEY };
+  const code = toRecipeCode([{ idl, ixName: 'ix', args: {}, accounts: resolved(idl, { payer: null }) }], meta);
+  assert.deepEqual(code.match(/^ +account\(.*$/gm)?.map(line => line.trim()), [`account(${JSON.stringify(other)}, false, true), // target`, `account(${JSON.stringify(other)}, false, true), // extra`]);
 });
