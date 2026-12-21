@@ -80,7 +80,7 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
   }
 
   const unsupported: Unsupported[] = [];
-  const instructions = (shank.instructions ?? []).flatMap((ix: Json) => {
+  const converted: [string, Json][] = (shank.instructions ?? []).flatMap((ix: Json) => {
     try {
       const { type: discriminantType, value } = ix.discriminant ?? {};
       const size = DISCRIMINANT_SIZE[discriminantType];
@@ -98,12 +98,34 @@ export function shankToAnchor(json: unknown, programId?: string): { idl: Idl; un
         return { name: snake(a.name), docs, writable: Boolean(a.isMut), signer: Boolean(a.isSigner), optional, ...(optionalSigner && { optionalSigner }) };
       });
       const args = ix.args.map((arg: Json) => ({ name: snake(arg.name), docs: arg.docs, type: type(arg.type) }));
-      return [{ name: snake(ix.name), docs: ix.docs ?? [], discriminator, accounts, args }];
+      return [[ix.name, { name: snake(ix.name), docs: ix.docs ?? [], discriminator, accounts, args }]];
     } catch (error) {
       if (!(error instanceof Skip)) throw error;
       unsupported.push({ instruction: ix.name, reason: error.message });
       return [];
     }
+  });
+
+  // A type converted while one it reaches was still a placeholder can point at one that failed after it: B { a: A }
+  // does when A fails on a later field. Drop it too, and every type and instruction that reaches a dropped one.
+  const refs = (node: Json): string[] =>
+    node && typeof node === 'object' ? ('defined' in node ? [node.defined.name] : Object.values(node).flatMap(refs)) : [];
+  const droppedIn = (node: Json) => refs(node).map(ref => done.get(ref)).find(t => t instanceof Skip);
+  for (let again = true; again; ) {
+    again = false;
+    for (const [name, t] of done) {
+      const cause = !(t instanceof Skip) && droppedIn(t.type);
+      if (cause) {
+        done.set(name, new Skip(`${cause.message} (in ${name})`));
+        again = true;
+      }
+    }
+  }
+  const instructions = converted.flatMap(([shankName, ix]) => {
+    const cause = droppedIn(ix.args);
+    if (!cause) return [ix];
+    unsupported.push({ instruction: shankName, reason: cause.message });
+    return [];
   });
 
   const types = [...done.values()].filter(t => !(t instanceof Skip));

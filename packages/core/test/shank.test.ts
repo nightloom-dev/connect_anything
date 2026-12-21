@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BorshInstructionCoder } from '@coral-xyz/anchor';
+import { BorshCoder, BorshInstructionCoder } from '@coral-xyz/anchor';
 import { Keypair, SYSVAR_RENT_PUBKEY } from '@solana/web3.js';
 import { buildInstruction, isShankIdl, parseIdl, resolveAccounts, shankToAnchor } from '../src/index.ts';
 import { flatten } from '../src/idl.ts';
@@ -113,4 +113,23 @@ test('an optional signer signs when it is the intermediary: the update authority
   assert.equal(signed.data.toString('hex'), real.data.toString('hex'));
   const other = Keypair.generate().publicKey.toBase58();
   assert.deepEqual([build(other).keys[4].pubkey.toBase58(), build(other).keys[4].isSigner], [other, false]);
+});
+
+test('mutually recursive types: one that fails takes every type and instruction that reaches it along', () => {
+  const ix = (name: string, value: number, type: string) => ({ name, discriminant: { type: 'u8', value }, accounts: [], args: [{ name: 'arg', type: { defined: type } }] });
+  const odd = {
+    ...SHANK,
+    instructions: [ix('UsesA', 1, 'A'), ix('UsesB', 2, 'B'), ix('UsesC', 3, 'C')],
+    types: [
+      { name: 'A', type: { kind: 'struct', fields: [{ name: 'b', type: { defined: 'B' } }, { name: 'm', type: { hashMap: ['u8', 'u8'] } }] } },
+      { name: 'B', type: { kind: 'struct', fields: [{ name: 'a', type: { option: { defined: 'A' } } }] } },
+      { name: 'C', type: { kind: 'struct', fields: [{ name: 'x', type: 'u8' }] } },
+    ],
+  };
+  const { idl, unsupported } = shankToAnchor(odd);
+  assert.deepEqual(unsupported.map(u => u.instruction), ['UsesA', 'UsesB']);
+  assert.match(unsupported[1].reason, /hashMap.*\(in A\) \(in B\)$/);
+  assert.deepEqual([idl.instructions.map(i => i.name), idl.types!.map(t => t.name)], [['uses_c'], ['C']]);
+  new BorshCoder(idl); // builds every type layout, and B pointing at a dropped A made it throw
+  assert.equal(buildInstruction(idl, 'uses_c', { arg: { x: 7 } }, []).data.toString('hex'), '0307');
 });
