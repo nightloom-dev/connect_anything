@@ -166,3 +166,12 @@ test('Codama: remaining accounts the program needs are asked for, and build like
     );
   }
 });
+
+test('Codama: a file without its program address takes the program id, and without one says to pass it', async () => {
+  const { program, ...root } = fixture('spl_token');
+  for (const publicKey of [undefined, '']) {
+    const bare = { ...root, program: { ...program, publicKey } };
+    await assert.rejects(parseIdl(bare), /^Error: This Codama IDL has no program address \(program\.publicKey\): pass the program id$/);
+    assert.equal((await parseIdl(bare, { programId: spl.TOKEN_PROGRAM_ID.toBase58() })).address, spl.TOKEN_PROGRAM_ID.toBase58());
+  }
+});

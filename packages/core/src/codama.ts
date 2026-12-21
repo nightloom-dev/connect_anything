@@ -53,8 +53,11 @@ function constantBytes(arg: Node): number[] {
   return skip(`constant argument ${arg.name} of ${type.kind}`);
 }
 
-export function codamaToAnchor(root: Node): CodamaIdl {
+/** `programId` stands in for a missing program.publicKey; parseIdl retargets a file that has one. */
+export function codamaToAnchor(root: Node, programId?: string): CodamaIdl {
   const program = root.program as Node;
+  const address = program.publicKey || programId;
+  if (typeof address !== 'string' || !address) throw new Error('This Codama IDL has no program address (program.publicKey): pass the program id');
   const typeNodes = new Map<string, Node>((program.definedTypes ?? []).map((t: Node) => [t.name, t]));
   const types = new Map<string, IdlTypeDef | Skip>();
 
@@ -191,7 +194,7 @@ export function codamaToAnchor(root: Node): CodamaIdl {
   }
 
   return {
-    address: program.publicKey,
+    address,
     metadata: { name: snake(program.name), version: program.version ?? '0.0.0', spec: '0.1.0', description: 'Converted from a Codama IDL' },
     instructions,
     types: [...types.values()].filter((t): t is IdlTypeDef => !(t instanceof Skip)),
