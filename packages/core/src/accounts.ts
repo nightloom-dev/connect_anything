@@ -12,7 +12,10 @@ export type Derived = { address: string; program: string; seeds: (string | Deriv
 export type ResolvedAccount = {
   /** Path in the IDL: `name`, or `group.name` inside an account group. */
   name: string;
-  /** null means the form has to ask for it. An absent optional account carries the program id, as Anchor expects. */
+  /**
+   * null means the form has to ask for it. An absent optional account carries the program id, as Anchor expects, and
+   * buildInstruction leaves it out instead for an instruction marked omit_unset_optional.
+   */
   pubkey: string | null;
   isSigner: boolean;
   isWritable: boolean;
