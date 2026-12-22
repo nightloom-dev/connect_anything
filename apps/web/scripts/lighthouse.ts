@@ -19,6 +19,7 @@ import { chromium } from '@playwright/test';
 const LIGHTHOUSE = 'lighthouse@13.5.0';
 const PAGES = [
   { name: 'landing', path: '/' },
+  { name: 'recipes', path: '/recipes' },
   { name: 'kamino', path: '/kamino' },
   { name: 'build', path: '/build' },
 ];

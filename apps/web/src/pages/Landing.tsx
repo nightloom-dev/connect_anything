@@ -10,7 +10,8 @@ import { CALLOUTS, FlowScheme, FlowSchemeNarrow, SourcePicker, type Source } fro
 import { ExplorerLink, ProofList, ProofTable } from './landing/ProofTable.tsx';
 import { useDrawOnView } from './landing/useDrawOnView.ts';
 import { WatcherPlot } from './landing/WatcherPlot.tsx';
-import { FIXTURES_URL, PROOF_RUNS, SOLSCAN, SOURCE_CHAINS, VERIFIED, WATCHER_URL, type ProofRun } from './landing/facts.ts';
+import { FIXTURES_URL, PROOF_RUNS, SOLSCAN, SOURCE_CHAINS, WATCHER_URL, type ProofRun } from './landing/facts.ts';
+import { VERIFIED } from './landing/programs.ts';
 
 // The landing page is drawn as a set of five sheets: the route of a run with its callouts, the problem, the steps,
 // the proof and the watcher. Each sheet spans the window and keeps its words to the content width.

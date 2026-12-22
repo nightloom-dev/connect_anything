@@ -6,6 +6,9 @@ export const LANDING = '/';
 /** The builder: program, instruction, simulation and run. */
 export const BUILDER = '/build';
 
+/** The recipe library: ready recipes, each opening in the builder. */
+export const RECIPE_LIBRARY = '/recipes';
+
 /** Repay a Kamino debt. Takes ?wallet= and ?obligation=, the deep link of the Telegram watcher. */
 export const KAMINO = '/kamino';
 

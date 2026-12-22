@@ -5,7 +5,7 @@ import type { FakeConnect } from './mocks/connect.ts';
 import { INTERMEDIARY } from './mocks/connect.ts';
 import { WRONG_MARKET_RECIPE } from './mocks/fixtures.ts';
 import { HEALTHY, NEAR_LIQUIDATION, RECORDED_WALLET } from './mocks/kamino.ts';
-import { BUILDER, KAMINO, LANDING, NOT_FOUND, shared } from './paths.ts';
+import { BUILDER, KAMINO, LANDING, NOT_FOUND, RECIPE_LIBRARY, shared } from './paths.ts';
 import type { MockWallet } from './wallet.ts';
 
 // Every page, and the states of it that a visitor reaches, each reached through the mocks as a person
@@ -64,6 +64,16 @@ export const SCENES: Scene[] = [
     open: async ({ page }) => {
       await page.goto(LANDING);
       await expect(page.getByRole('heading', { name: 'Any Anchor program. One signature from any EVM chain.' })).toBeVisible();
+    },
+  },
+  {
+    name: 'recipes',
+    title: 'the recipe library',
+    link: true,
+    tablet: true,
+    open: async ({ page }) => {
+      await page.goto(RECIPE_LIBRARY);
+      await expect(page.getByRole('heading', { name: 'Recipe library' })).toBeVisible();
     },
   },
   {

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
 import { KLEND, WRONG_MARKET_RECIPE } from './mocks/fixtures.ts';
 import { SOL_USDT } from './mocks/tokens.ts';
-import { BUILDER } from './paths.ts';
+import { BUILDER, RECIPE_LIBRARY } from './paths.ts';
 import { alertOf, expect, statusOf, test } from './support.ts';
 
 const KLEND_FILE = fileURLToPath(new URL('../../../recipes/kamino-rescue/klend.idl.json', import.meta.url));
@@ -338,6 +338,26 @@ test('a ready recipe opens in step 2 with every account filled in, and simulates
   await expect(page.getByText('1 step, every account filled in, in place of the steps you had. Simulate it in step 3.')).toBeVisible();
   // everything ships with the page
   expect(api.requests.filter(({ path }) => path.startsWith('/api/idl'))).toEqual([]);
+});
+
+test('a recipe of the library opens in the builder by its link, once', { tag: '@mobile' }, async ({ page, api }) => {
+  await page.goto(RECIPE_LIBRARY);
+  await page.getByRole('link', { name: 'Buy JLP with USDC' }).click();
+  await expect(page.getByRole('heading', { name: '2. Instruction' })).toBeVisible();
+  await expect(recipeSteps(page)).toHaveCount(1);
+  await expect(recipeSteps(page)).toContainText('add_liquidity2');
+  // the name leaves the address, so a reload keeps the changes made since
+  await expect(page).toHaveURL(/\/build\?step=2$/);
+  await page.getByRole('button', { name: 'Next: simulate' }).click();
+  await expect(statusOf(page, 'The recipe passed simulation.')).toBeVisible();
+  const request = api.requests.find(({ path }) => path === '/api/simulate')?.body as Record<string, any>;
+  expect(request.lookupTables).toHaveLength(1);
+});
+
+test('a link to a recipe the library does not have says so', async ({ page }) => {
+  await page.goto(`${BUILDER}?recipe=no-such-recipe`);
+  await expect(page.getByRole('alert').filter({ hasText: 'The library has no recipe of that name.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1. Program' })).toBeVisible();
 });
 
 test('a dropped IDL file is read like a picked one', async ({ page, api }) => {

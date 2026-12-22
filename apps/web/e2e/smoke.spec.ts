@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { BUILDER, KAMINO, LANDING, NOT_FOUND, shared } from './paths.ts';
+import { BUILDER, KAMINO, LANDING, NOT_FOUND, RECIPE_LIBRARY, shared } from './paths.ts';
 import { RECIPES } from './mocks/api.ts';
 import { DEV_URL } from './servers.ts';
 import { expect, test } from './support.ts';
@@ -14,6 +14,7 @@ const headline = (page: Page) => page.getByRole('heading', { name: 'Any Anchor p
 
 const pages = [
   { name: 'the landing page', path: LANDING, ready: headline },
+  { name: 'the recipe library', path: RECIPE_LIBRARY, ready: (page: Page) => page.getByRole('heading', { name: 'Recipe library' }) },
   { name: 'the builder', path: BUILDER, ready: (page: Page) => page.getByRole('heading', { name: '1. Program' }) },
   { name: 'the Kamino rescue', path: KAMINO, ready: (page: Page) => page.getByRole('heading', { name: 'Repay a Kamino debt' }) },
   { name: 'a shared recipe', path: shared(RECIPES.demo), ready: (page: Page) => page.getByRole('heading', { name: 'A recipe someone shared with you' }) },

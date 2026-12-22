@@ -2,7 +2,8 @@ import { ArrowUpRight, Check } from 'lucide-react';
 import { Link } from 'wouter';
 import { CU_LIMIT, TX_BYTES_LIMIT } from '../../limits.ts';
 import { Tooltip } from '../../ui/Tooltip.tsx';
-import { SOLSCAN, type VerifiedProgram } from './facts.ts';
+import { SOLSCAN } from './facts.ts';
+import type { VerifiedProgram } from './programs.ts';
 import { useDrawOnView } from './useDrawOnView.ts';
 
 // What each recipe took on the fork, against Connect's limits: a table from 960 px, a list under it. The landing page
