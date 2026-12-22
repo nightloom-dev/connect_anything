@@ -12,6 +12,8 @@ export type VerifiedProgram = {
   txBytes: number;
   /** The fixture in /fixtures the figures come from. */
   fixture: string;
+  /** The Solana transaction of a run on mainnet, with real money. */
+  solanaTx?: string;
 };
 
 // fixtures/<fixture>.result.json and the tables of fixtures/README.md: each request ran on a fork of mainnet and

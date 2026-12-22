@@ -1,5 +1,6 @@
 import { useRef, useState, type DragEvent, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { ArrowRight, Clock, FileUp, ListChecks, X } from 'lucide-react';
+import { Link } from 'wouter';
 import { AddressInput, Alert, Button, Card, IconButton, Spinner, cn, truncateMiddle } from '../../ui/index.ts';
 
 type DropZoneProps = {
@@ -226,7 +227,9 @@ export function ReadyRecipes({ examples, onPick, loading, disabled = false }: Ex
         <h2 id="ready-title" className="text-sm font-medium text-text">
           Open a ready recipe
         </h2>
-        <p className="text-xs text-muted">Every account filled in, as run on a fork of mainnet.</p>
+        <Link href="/recipes" className="link text-xs">
+          All ten recipes
+        </Link>
       </div>
       <ul className="grid gap-2 sm:grid-cols-2">
         {examples.map(({ name, program, ready }) => (

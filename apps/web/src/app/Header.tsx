@@ -9,6 +9,7 @@ import { DOCS_URL, GitHubMark, LogoMark, REPO_URL } from './brand.tsx';
 
 const NAV = [
   { href: '/kamino', label: 'Rescue Kamino' },
+  { href: '/recipes', label: 'Recipes' },
   { href: '/build', label: 'Build' },
 ];
 
