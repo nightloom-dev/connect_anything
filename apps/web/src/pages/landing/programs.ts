@@ -11,13 +11,12 @@ export type VerifiedProgram = {
   txBytes: number;
   /** The fixture in /fixtures the figures come from. */
   fixture: string;
-  /** The Solana transaction of a run on mainnet, with real money. */
+  /** The Solana transaction of a run of these instructions on mainnet, with real money. */
   solanaTx?: string;
 };
 
 // fixtures/<fixture>.result.json and the tables of fixtures/README.md: each request ran on a fork of mainnet and
-// came back "ok". The figures include the 16.5k of opening the intermediary's wSOL account on the swaps
-// to SOL.
+// came back "ok". Where a new token comes out, the figures include the 16.5k of opening the intermediary's account of it.
 export const VERIFIED: VerifiedProgram[] = [
   {
     name: 'Kamino Lend',
@@ -27,6 +26,8 @@ export const VERIFIED: VerifiedProgram[] = [
     computeUnits: 115_948,
     txBytes: 934,
     fixture: 'klend-repay',
+    // 2026-11-03, from /kamino: the same four instructions, on a position of our own
+    solanaTx: '527YM2v3na5QC3ZiE7vvv8i5L83p2Yp7JZcaCdF1BAbQ272oKnrGqim3HbnTciUggTbE1fV63w9YtRb1mNy3owgC',
   },
   {
     name: 'Orca Whirlpools',

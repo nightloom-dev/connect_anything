@@ -137,10 +137,12 @@ lookup tables; the simulator then builds a v0 message and refuses any table that
 
 ### On a fork of mainnet
 
-Four programs, each simulated by `crates/sim` on a fork of mainnet inside the transaction Connect would send. The klend
-request comes from the `/kamino` recipe. The three swaps went through the builder's generic code, with no code written
-for the program: only step data was typed (arguments, pool accounts, remaining accounts). Each swap turns the delivered
-1 USDC into SOL, and its figures include about 16.5k CU for Connect opening the intermediary's wSOL account.
+Ten programs, each simulated by `crates/sim` on a fork of mainnet inside the transaction Connect would send. `/recipes`
+lists them, and each opens in the builder. The klend request comes from the `/kamino` recipe. The others went through
+the builder's generic code, with no code written for the program: only step data (arguments, pool accounts, remaining
+accounts) and, for four of the last six, the seeds of token accounts their IDL does not describe
+([fixtures/README.md](fixtures/README.md) says which). Each takes the delivered 1 USDC. Where a new token comes out,
+the figures include about 16.5k CU for Connect opening the intermediary's account of it.
 
 | Program         | Instructions                                                         | Fixture                | Verdict | CU recorded | Bytes recorded | CU on 2026-11-08 |
 | --------------- | -------------------------------------------------------------------- | ---------------------- | ------- | ----------: | -------------: | ---------------: |
@@ -148,11 +150,18 @@ for the program: only step data was typed (arguments, pool accounts, remaining a
 | Orca Whirlpools | `swap_v2`                                                            | `orca-whirlpool-swap`  | ok      |      46,712 |            989 |           46,718 |
 | Meteora DLMM    | `swap`                                                               | `meteora-dlmm-swap`    | ok      |      57,247 |           1038 |           56,634 |
 | Meteora DAMM v2 | `swap`                                                               | `meteora-damm-v2-swap` | ok      |      31,163 |            872 |           31,167 |
+| Kamino Vaults   | `deposit`                                                            | `kamino-vault-deposit` | ok      |     158,205 |            729 |                  |
+| Jupiter Perps   | `add_liquidity2`                                                     | `jupiter-jlp-buy`      | ok      |     138,918 |            758 |                  |
+| Jupiter Lend    | `deposit`                                                            | `jupiter-lend-deposit` | ok      |      76,100 |            995 |                  |
+| Meteora Vaults  | `deposit`                                                            | `meteora-vault-deposit` | ok      |      31,915 |            769 |                  |
+| Raydium CLMM    | `swap_v2`                                                            | `raydium-clmm-swap`    | ok      |      62,368 |           1150 |                  |
+| Raydium CPMM    | `swap_base_input`                                                    | `raydium-cpmm-swap`    | ok      |      40,659 |            903 |                  |
 
 The limits are 200,000 CU and 1232 bytes. Compute units move a little from slot to slot because the accounts are live.
-On 2026-11-08 all 11 fixtures ran again on a fork of that day's mainnet and kept their recorded verdicts, including the
-failing ones (wrong market, missing refresh, slippage) and the six-reserve position that exceeds 200k CU. Details,
-program IDs and the failure cases are in [fixtures/README.md](fixtures/README.md).
+The last six were added on 2026-12-23. On 2026-11-08 the 11 fixtures of that day ran again on a fork of that day's
+mainnet and kept their recorded verdicts, including the failing ones (wrong market, missing refresh, slippage) and the
+six-reserve position that exceeds 200k CU. Details, program IDs and the failure cases are in
+[fixtures/README.md](fixtures/README.md).
 
 ### On mainnet
 
@@ -161,7 +170,7 @@ repaid on Solana, status `SUCCESS` about 2.5 minutes after the signature. The br
 so the run screen now shows what will arrive on Solana before the signature.
 
 - Deposit on Base: <!-- FILL: Basescan URL of the deposit transaction -->
-- Execution on Solana: <!-- FILL: Solscan URL of the transaction that ran the steps -->
+- Execution on Solana: https://solscan.io/tx/527YM2v3na5QC3ZiE7vvv8i5L83p2Yp7JZcaCdF1BAbQ272oKnrGqim3HbnTciUggTbE1fV63w9YtRb1mNy3owgC
 
 ### Against real transactions
 
@@ -221,6 +230,7 @@ Read from `apps/web/.env` or from the environment.
 | --------- | -------------------------------------------------------------------------------------------------- |
 | `/`       | The landing page: what the project does, and the two ways in                                       |
 | `/build`  | The builder in four screens: program, form, simulation, run. Four ready recipes start it filled in |
+| `/recipes` | The recipe library: ten programs, what each recipe took, and a link that opens it in the builder |
 | `/r/:id`  | Run a recipe someone shared                                                                        |
 | `/kamino` | Repay a Kamino debt. `?wallet=&obligation=` fills it in                                            |
 

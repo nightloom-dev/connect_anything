@@ -69,6 +69,7 @@ const What = ({ program, library }: { program: VerifiedProgram; library: boolean
   library ? (
     <Link href={`/build?recipe=${program.fixture}`} className="link">
       {program.what}
+      <span className="sr-only"> on {program.name}</span>
     </Link>
   ) : (
     <>{program.what}</>
@@ -77,7 +78,11 @@ const What = ({ program, library }: { program: VerifiedProgram; library: boolean
 const Result = ({ program, library }: { program: VerifiedProgram; library: boolean }) => {
   if (!library) return <Ok />;
   if (program.solanaTx) return <ExplorerLink href={`${SOLSCAN.tx}${program.solanaTx}`} value={program.solanaTx} explorer={SOLSCAN.name} chars={4} />;
-  return <span className="text-[0.8125rem] text-muted">Not run yet</span>;
+  return (
+    <span className="text-[0.8125rem] text-muted">
+      Not run yet<span className="md:sr-only"> on mainnet</span>
+    </span>
+  );
 };
 
 export function ProofTable({ programs, library = false }: Props) {
