@@ -8,8 +8,8 @@ import { PageSkeleton } from './PageSkeleton.tsx';
 const loadBuilder = () => import('../features/builder/page.tsx');
 const loadKamino = () => import('../features/kamino/page.tsx');
 const loadShared = () => import('../features/run/shared-page.tsx');
-const Recipes = lazy(() => import('../pages/Recipes.tsx'));
 const loadDevStates = () => import('../pages/DevStates.tsx');
+const Recipes = lazy(() => import('../pages/Recipes.tsx'));
 const BuilderPage = lazy(loadBuilder);
 const KaminoPage = lazy(loadKamino);
 const SharedPage = lazy(loadShared);
@@ -56,7 +56,9 @@ export function PublicRoutes() {
           <Landing />
         </Route>
         <Route path="/recipes">
-          <Recipes />
+          <Suspense fallback={<PageSkeleton path="/recipes" />}>
+            <Recipes />
+          </Suspense>
         </Route>
         {OgImage && (
           <Route path="/dev/og">

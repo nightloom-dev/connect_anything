@@ -271,9 +271,6 @@ function MainnetRuns({ runs }: { runs: ProofRun[] }) {
   );
 }
 
-/** The first four of the library, one of each kind. */
-const FEATURED = VERIFIED.slice(0, 4);
-
 function Proof() {
   return (
     <Sheet
@@ -288,13 +285,13 @@ function Proof() {
         </>
       }
     >
-      <ProofTable programs={FEATURED} />
-      <ProofList programs={FEATURED} />
+      <ProofTable programs={VERIFIED} />
+      <ProofList programs={VERIFIED} />
       <div className="mt-5 flex flex-col gap-3 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>Each row is a request this app wrote, kept in the repo with the simulator&apos;s answer. One command runs them all again on today&apos;s mainnet.</p>
         <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-2">
           <Link href="/recipes" className="link">
-            All {VERIFIED.length} recipes
+            All ten recipes
           </Link>
           <ExternalLink href={FIXTURES_URL} className="link gap-1">
             How these were measured
