@@ -46,7 +46,7 @@ export const LIBRARY: VerifiedProgram[] = [
     programId: 'CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK',
     what: 'Swap USDC to SOL',
     instructions: ['swap_v2'],
-    computeUnits: 62_368,
+    computeUnits: 62_445,
     txBytes: 1150,
     fixture: 'raydium-clmm-swap',
   },

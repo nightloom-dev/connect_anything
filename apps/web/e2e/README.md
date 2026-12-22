@@ -25,7 +25,7 @@ too. On top of the behaviour, the suite checks axe, the keyboard, the layout at 
 | `support.ts`        | the `test` of every spec: the mocks, the mock wallet, and what fails a test (below)            |
 | `console.ts`        | the console lines that are not the app's, each with its reason                                 |
 | `axe.ts`            | the one axe audit: a page or a part of it, serious and critical violations fail                |
-| `scenes.ts`         | fifteen states of the five pages, each reached as a person reaches it                          |
+| `scenes.ts`         | eighteen states of the six pages, each reached as a person reaches it                          |
 | `gallery.ts`        | the groups of `/dev/states` and how to open one                                                |
 | `look.ts`           | a page that holds still (clock, fonts, images, its origin), and the measures of its layout     |
 | `focus.ts`          | the keyboard walk: presses keys and judges every stop of the focus                             |
