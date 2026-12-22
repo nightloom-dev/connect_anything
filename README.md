@@ -177,8 +177,8 @@ so the run screen now shows what will arrive on Solana before the signature.
 
 The rescue recipe built for a recorded mainnet position produces the same klend instructions as two real repay
 transactions, with and without a debt farm. `packages/core` also checks its encoding and account resolution against
-recorded mainnet transactions of klend, pump_amm, Meteora DLMM and Jupiter. On 2026-11-08 all unit tests, the
-simulator's tests and the 200 end-to-end tests pass; see [Tests](#tests).
+recorded mainnet transactions of klend, pump_amm, Meteora DLMM and Jupiter. On 2026-12-23 all unit tests, the
+simulator's tests and the 211 end-to-end tests pass; see [Tests](#tests).
 
 ## Run from zero
 
@@ -347,14 +347,14 @@ cargo test -p sim            # the simulator, offline
 npm run e2e                  # end-to-end, in Chromium
 ```
 
-| Suite                   | Command                             | Tests on 2026-11-08 |
+| Suite                   | Command                             | Tests on 2026-12-23 |
 | ----------------------- | ----------------------------------- | ------------------: |
-| `packages/core`         | `npm test -w packages/core`         |                  54 |
-| `apps/web`              | `npm test -w apps/web`              |                 142 |
+| `packages/core`         | `npm test -w packages/core`         |                  79 |
+| `apps/web`              | `npm test -w apps/web`              |                 168 |
 | `recipes/kamino-rescue` | `npm test -w recipes/kamino-rescue` |                  16 |
 | `apps/watch`            | `npm test -w apps/watch`            |                   4 |
-| `crates/sim`            | `cargo test -p sim`                 |                  24 |
-| End-to-end              | `npm run e2e`                       |                 200 |
+| `crates/sim`            | `cargo test -p sim`                 |                  25 |
+| End-to-end              | `npm run e2e`                       |                 211 |
 
 The unit tests run offline. The Kamino tests replay one read of a real mainnet wallet, kept in
 `apps/web/server/fixtures`, and compare the rescue recipe with two real repay transactions, kept in
