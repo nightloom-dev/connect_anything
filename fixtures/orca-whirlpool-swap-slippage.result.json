@@ -1,6 +1,6 @@
 {
   "verdict": "fail",
-  "computeUnits": 39601,
+  "computeUnits": 41373,
   "txBytes": 989,
   "logs": [
     "Program 11111111111111111111111111111111 invoke [1]",
@@ -29,7 +29,7 @@
     "Program whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc invoke [1]",
     "Program log: Instruction: SwapV2",
     "Program log: AnchorError occurred. Error Code: AmountOutBelowMinimum. Error Number: 6036. Error Message: Amount out below minimum threshold.",
-    "Program whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc consumed 22639 of 1383038 compute units",
+    "Program whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc consumed 24411 of 1383038 compute units",
     "Program whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc failed: custom program error: 0x1794"
   ],
   "warnings": [],

@@ -99,6 +99,16 @@ export function setStepInUrl(step: number) {
   history.replaceState(history.state, '', url);
 }
 
+/** ?recipe=<fixture>, as the library links to: the name of a ready recipe. Taken once, so a reload keeps the work done since. */
+export function takeRecipeInUrl(): string | null {
+  const url = new URL(location.href);
+  const name = url.searchParams.get('recipe');
+  if (name === null) return null;
+  url.searchParams.delete('recipe');
+  history.replaceState(history.state, '', url);
+  return name;
+}
+
 export type Recent = { address: string; name?: string };
 
 export function readRecent(): Recent[] {

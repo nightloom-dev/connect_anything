@@ -1,7 +1,7 @@
 import { useId, type CSSProperties } from 'react';
 import { CU_LIMIT } from '../../limits.ts';
 import { cn } from '../../ui/cn.ts';
-import { VERIFIED } from './facts.ts';
+import { VERIFIED } from './programs.ts';
 
 // The landing page's hero drawing: one run from an EVM chain, through Intents Connect, to a program on Solana.
 // Laid out across from 960 px and top to bottom below that; styles in styles/landing.css. The animation finishes within

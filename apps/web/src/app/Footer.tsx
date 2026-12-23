@@ -65,6 +65,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/recipes" className={link}>
+                Recipe library
+              </Link>
+            </li>
+            <li>
               <Link href="/build" className={link}>
                 Recipe builder
               </Link>

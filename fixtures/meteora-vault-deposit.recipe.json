@@ -1,0 +1,1889 @@
+{
+  "version": 1,
+  "destination": {
+    "chain": "sol",
+    "assetId": "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near",
+    "tokenAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+  },
+  "idls": {
+    "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi": {
+      "accounts": [
+        {
+          "discriminator": [
+            211,
+            8,
+            232,
+            43,
+            2,
+            152,
+            117,
+            119
+          ],
+          "name": "Vault"
+        },
+        {
+          "discriminator": [
+            174,
+            110,
+            39,
+            119,
+            82,
+            106,
+            169,
+            102
+          ],
+          "name": "Strategy"
+        }
+      ],
+      "address": "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
+      "docs": [
+        "Program for vault"
+      ],
+      "errors": [
+        {
+          "code": 6000,
+          "msg": "Vault is disabled",
+          "name": "VaultIsDisabled"
+        },
+        {
+          "code": 6001,
+          "msg": "Exceeded slippage tolerance",
+          "name": "ExceededSlippage"
+        },
+        {
+          "code": 6002,
+          "msg": "Strategy is not existed",
+          "name": "StrategyIsNotExisted"
+        },
+        {
+          "code": 6003,
+          "msg": "UnAuthorized",
+          "name": "UnAuthorized"
+        },
+        {
+          "code": 6004,
+          "msg": "Math operation overflow",
+          "name": "MathOverflow"
+        },
+        {
+          "code": 6005,
+          "msg": "Protocol is not supported",
+          "name": "ProtocolIsNotSupported"
+        },
+        {
+          "code": 6006,
+          "msg": "Reserve does not support token mint",
+          "name": "UnMatchReserve"
+        },
+        {
+          "code": 6007,
+          "msg": "lockedProfitDegradation is invalid",
+          "name": "InvalidLockedProfitDegradation"
+        },
+        {
+          "code": 6008,
+          "msg": "Maximum number of strategies have been reached",
+          "name": "MaxStrategyReached"
+        },
+        {
+          "code": 6009,
+          "msg": "Strategy existed",
+          "name": "StrategyExisted"
+        },
+        {
+          "code": 6010,
+          "msg": "Invalid unmint amount",
+          "name": "InvalidUnmintAmount"
+        },
+        {
+          "code": 6011,
+          "msg": "Invalid accounts for strategy",
+          "name": "InvalidAccountsForStrategy"
+        },
+        {
+          "code": 6012,
+          "msg": "Invalid bump",
+          "name": "InvalidBump"
+        },
+        {
+          "code": 6013,
+          "msg": "Amount must be greater than 0",
+          "name": "AmountMustGreaterThanZero"
+        },
+        {
+          "code": 6014,
+          "msg": "Mango is not supported anymore",
+          "name": "MangoIsNotSupportedAnymore"
+        },
+        {
+          "code": 6015,
+          "msg": "Strategy is not supported",
+          "name": "StrategyIsNotSupported"
+        },
+        {
+          "code": 6016,
+          "msg": "Pay amount is exceeded",
+          "name": "PayAmountIsExeeced"
+        },
+        {
+          "code": 6017,
+          "msg": "Fee vault is not set",
+          "name": "FeeVaultIsNotSet"
+        },
+        {
+          "code": 6018,
+          "msg": "deposit amount in lending is not matched",
+          "name": "LendingAssertionViolation"
+        },
+        {
+          "code": 6019,
+          "msg": "Cannot remove strategy becase we have some in lending",
+          "name": "HaveMoneyInLending"
+        }
+      ],
+      "events": [
+        {
+          "discriminator": [
+            31,
+            94,
+            125,
+            90,
+            227,
+            52,
+            61,
+            186
+          ],
+          "name": "AddLiquidity"
+        },
+        {
+          "discriminator": [
+            116,
+            244,
+            97,
+            232,
+            103,
+            31,
+            152,
+            58
+          ],
+          "name": "RemoveLiquidity"
+        },
+        {
+          "discriminator": [
+            205,
+            53,
+            91,
+            239,
+            34,
+            136,
+            73,
+            47
+          ],
+          "name": "StrategyDeposit"
+        },
+        {
+          "discriminator": [
+            120,
+            76,
+            208,
+            95,
+            221,
+            210,
+            229,
+            189
+          ],
+          "name": "StrategyWithdraw"
+        },
+        {
+          "discriminator": [
+            148,
+            116,
+            134,
+            204,
+            22,
+            171,
+            85,
+            95
+          ],
+          "name": "ClaimReward"
+        },
+        {
+          "discriminator": [
+            28,
+            70,
+            231,
+            223,
+            81,
+            109,
+            239,
+            167
+          ],
+          "name": "PerformanceFee"
+        },
+        {
+          "discriminator": [
+            154,
+            36,
+            158,
+            196,
+            32,
+            163,
+            123,
+            126
+          ],
+          "name": "ReportLoss"
+        },
+        {
+          "discriminator": [
+            92,
+            200,
+            122,
+            145,
+            211,
+            203,
+            49,
+            205
+          ],
+          "name": "TotalAmount"
+        }
+      ],
+      "instructions": [
+        {
+          "accounts": [
+            {
+              "docs": [
+                "This is base account for all vault",
+                "No need base key now because we only allow 1 vault per token now",
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Payer can be anyone"
+              ],
+              "name": "payer",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "docs": [
+                "Token vault account"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Token mint account"
+              ],
+              "name": "token_mint"
+            },
+            {
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "rent"
+              ],
+              "name": "rent"
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            },
+            {
+              "docs": [
+                "system_program"
+              ],
+              "name": "system_program"
+            }
+          ],
+          "args": [],
+          "discriminator": [
+            175,
+            175,
+            109,
+            31,
+            13,
+            152,
+            155,
+            237
+          ],
+          "docs": [
+            "initialize new vault"
+          ],
+          "name": "initialize"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Admin account"
+              ],
+              "name": "admin",
+              "signer": true
+            }
+          ],
+          "args": [
+            {
+              "name": "enabled",
+              "type": "u8"
+            }
+          ],
+          "discriminator": [
+            145,
+            82,
+            241,
+            156,
+            26,
+            154,
+            233,
+            211
+          ],
+          "docs": [
+            "enable vault"
+          ],
+          "name": "enable_vault"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "name": "operator"
+            },
+            {
+              "docs": [
+                "admin"
+              ],
+              "name": "admin",
+              "signer": true
+            }
+          ],
+          "args": [],
+          "discriminator": [
+            238,
+            153,
+            101,
+            169,
+            243,
+            131,
+            36,
+            1
+          ],
+          "docs": [
+            "set new operator"
+          ],
+          "name": "set_operator"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "Strategy account"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Collateral vault account"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Collateral mint account"
+              ],
+              "name": "collateral_mint"
+            },
+            {
+              "docs": [
+                "Admin account"
+              ],
+              "name": "admin",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "docs": [
+                "System program account"
+              ],
+              "name": "system_program"
+            },
+            {
+              "docs": [
+                "Rent account"
+              ],
+              "name": "rent"
+            },
+            {
+              "docs": [
+                "Token program account"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [
+            {
+              "name": "bumps",
+              "type": {
+                "defined": {
+                  "name": "StrategyBumps"
+                }
+              }
+            },
+            {
+              "name": "strategy_type",
+              "type": {
+                "defined": {
+                  "name": "StrategyType"
+                }
+              }
+            }
+          ],
+          "discriminator": [
+            208,
+            119,
+            144,
+            145,
+            178,
+            57,
+            105,
+            252
+          ],
+          "docs": [
+            "Initialize a strategy and add strategy to vault.strategies index"
+          ],
+          "name": "initialize_strategy"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Strategy account"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "Collateral vault account"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "fee_vault"
+              ],
+              "name": "fee_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            },
+            {
+              "docs": [
+                "admin"
+              ],
+              "name": "admin",
+              "signer": true
+            }
+          ],
+          "args": [],
+          "discriminator": [
+            185,
+            238,
+            33,
+            91,
+            134,
+            210,
+            97,
+            26
+          ],
+          "docs": [
+            "remove a strategy"
+          ],
+          "name": "remove_strategy"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "Vault account"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "Strategy account"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "Collateral vault account"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_advance_payemnt",
+                "the owner of token_advance_payment must be admin"
+              ],
+              "name": "token_admin_advance_payment",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault_advance_payment",
+                "the account must be different from token_vault",
+                "the owner of token_advance_payment must be vault"
+              ],
+              "name": "token_vault_advance_payment",
+              "writable": true
+            },
+            {
+              "docs": [
+                "fee_vault"
+              ],
+              "name": "fee_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            },
+            {
+              "docs": [
+                "admin"
+              ],
+              "name": "admin",
+              "signer": true
+            }
+          ],
+          "args": [
+            {
+              "name": "max_admin_pay_amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            138,
+            104,
+            208,
+            148,
+            126,
+            35,
+            195,
+            14
+          ],
+          "docs": [
+            "remove a strategy by advance payment"
+          ],
+          "name": "remove_strategy2"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault"
+            },
+            {
+              "docs": [
+                "Token vault, must be different from vault.token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token admin, enforce owner is admin to avoid mistake"
+              ],
+              "name": "token_admin",
+              "writable": true
+            },
+            {
+              "docs": [
+                "admin"
+              ],
+              "name": "admin",
+              "signer": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [],
+          "discriminator": [
+            246,
+            149,
+            21,
+            82,
+            160,
+            74,
+            254,
+            240
+          ],
+          "docs": [
+            "collect token, that someone send wrongly",
+            "also help in case Mango reimbursement"
+          ],
+          "name": "collect_dust"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "strategy"
+              ],
+              "name": "strategy"
+            },
+            {
+              "docs": [
+                "admin"
+              ],
+              "name": "admin",
+              "signer": true
+            }
+          ],
+          "args": [],
+          "discriminator": [
+            64,
+            123,
+            127,
+            227,
+            192,
+            234,
+            198,
+            20
+          ],
+          "docs": [
+            "add a strategy"
+          ],
+          "name": "add_strategy"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "strategy"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "fee_vault"
+              ],
+              "name": "fee_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "collateral_vault"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            },
+            {
+              "docs": [
+                "operator"
+              ],
+              "name": "operator",
+              "signer": true
+            }
+          ],
+          "args": [
+            {
+              "name": "amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            246,
+            82,
+            57,
+            226,
+            131,
+            222,
+            253,
+            249
+          ],
+          "docs": [
+            "deposit liquidity to a strategy"
+          ],
+          "name": "deposit_strategy"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "strategy"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "fee_vault"
+              ],
+              "name": "fee_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "collateral_vault"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            },
+            {
+              "docs": [
+                "operator"
+              ],
+              "name": "operator",
+              "signer": true
+            }
+          ],
+          "args": [
+            {
+              "name": "amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            31,
+            45,
+            162,
+            5,
+            193,
+            217,
+            134,
+            188
+          ],
+          "docs": [
+            "withdraw liquidity from a strategy"
+          ],
+          "name": "withdraw_strategy"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_token"
+              ],
+              "name": "user_token",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_lp"
+              ],
+              "name": "user_lp",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user"
+              ],
+              "name": "user",
+              "signer": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [
+            {
+              "name": "unmint_amount",
+              "type": "u64"
+            },
+            {
+              "name": "min_out_amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            80,
+            6,
+            111,
+            73,
+            174,
+            211,
+            66,
+            132
+          ],
+          "docs": [
+            "Withdraw v2. Withdraw from token vault if no remaining accounts are available. Else, it will attempt to withdraw from strategy and token vault. This method just proxy between 2 methods. Protocol integration should be using withdraw instead of this function."
+          ],
+          "name": "withdraw2"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_token"
+              ],
+              "name": "user_token",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "user"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "token_program"
+                  },
+                  {
+                    "kind": "const",
+                    "value": [
+                      198,
+                      250,
+                      122,
+                      243,
+                      190,
+                      219,
+                      173,
+                      58,
+                      61,
+                      101,
+                      243,
+                      106,
+                      171,
+                      201,
+                      116,
+                      49,
+                      177,
+                      187,
+                      228,
+                      194,
+                      210,
+                      246,
+                      224,
+                      228,
+                      124,
+                      166,
+                      2,
+                      3,
+                      69,
+                      47,
+                      93,
+                      97
+                    ]
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "docs": [
+                "user_lp"
+              ],
+              "name": "user_lp",
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "user"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "token_program"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "lp_mint"
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "docs": [
+                "user"
+              ],
+              "name": "user",
+              "signer": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [
+            {
+              "name": "token_amount",
+              "type": "u64"
+            },
+            {
+              "name": "minimum_lp_token_amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            242,
+            35,
+            198,
+            137,
+            82,
+            225,
+            242,
+            182
+          ],
+          "docs": [
+            "user deposit liquidity to vault"
+          ],
+          "name": "deposit"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_token"
+              ],
+              "name": "user_token",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_lp"
+              ],
+              "name": "user_lp",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user"
+              ],
+              "name": "user",
+              "signer": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [
+            {
+              "name": "unmint_amount",
+              "type": "u64"
+            },
+            {
+              "name": "min_out_amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            183,
+            18,
+            70,
+            156,
+            148,
+            109,
+            161,
+            34
+          ],
+          "docs": [
+            "user withdraw liquidity from vault"
+          ],
+          "name": "withdraw"
+        },
+        {
+          "accounts": [
+            {
+              "docs": [
+                "vault"
+              ],
+              "name": "vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "strategy"
+              ],
+              "name": "strategy",
+              "writable": true
+            },
+            {
+              "name": "reserve",
+              "writable": true
+            },
+            {
+              "name": "strategy_program"
+            },
+            {
+              "docs": [
+                "collateral_vault"
+              ],
+              "name": "collateral_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "token_vault"
+              ],
+              "name": "token_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "lp_mint"
+              ],
+              "name": "lp_mint",
+              "writable": true
+            },
+            {
+              "docs": [
+                "fee_vault"
+              ],
+              "name": "fee_vault",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_token"
+              ],
+              "name": "user_token",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user_lp"
+              ],
+              "name": "user_lp",
+              "writable": true
+            },
+            {
+              "docs": [
+                "user"
+              ],
+              "name": "user",
+              "signer": true
+            },
+            {
+              "docs": [
+                "token_program"
+              ],
+              "name": "token_program"
+            }
+          ],
+          "args": [
+            {
+              "name": "unmint_amount",
+              "type": "u64"
+            },
+            {
+              "name": "min_out_amount",
+              "type": "u64"
+            }
+          ],
+          "discriminator": [
+            201,
+            141,
+            146,
+            46,
+            173,
+            116,
+            198,
+            22
+          ],
+          "docs": [
+            "user withdraw liquidity from vault, if vault reserve doesn't have enough liquidity, it will withdraw from the strategy firstly"
+          ],
+          "name": "withdraw_directly_from_strategy"
+        }
+      ],
+      "metadata": {
+        "name": "vault",
+        "spec": "0.1.0",
+        "version": "0.7.2"
+      },
+      "types": [
+        {
+          "docs": [
+            "Vault bumps struct"
+          ],
+          "name": "VaultBumps",
+          "type": {
+            "fields": [
+              {
+                "docs": [
+                  "vault_bump"
+                ],
+                "name": "vault_bump",
+                "type": "u8"
+              },
+              {
+                "docs": [
+                  "token_vault_bump"
+                ],
+                "name": "token_vault_bump",
+                "type": "u8"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "docs": [
+            "Strategy bumps struct"
+          ],
+          "name": "StrategyBumps",
+          "type": {
+            "fields": [
+              {
+                "docs": [
+                  "strategy_index"
+                ],
+                "name": "strategy_index",
+                "type": "u8"
+              },
+              {
+                "docs": [
+                  "Bumps of PDAs for the integrated protocol."
+                ],
+                "name": "other_bumps",
+                "type": {
+                  "array": [
+                    "u8",
+                    10
+                  ]
+                }
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "docs": [
+            "LockedProfitTracker struct"
+          ],
+          "name": "LockedProfitTracker",
+          "type": {
+            "fields": [
+              {
+                "docs": [
+                  "The total locked profit from the last report"
+                ],
+                "name": "last_updated_locked_profit",
+                "type": "u64"
+              },
+              {
+                "docs": [
+                  "The last timestamp (in seconds) rebalancing"
+                ],
+                "name": "last_report",
+                "type": "u64"
+              },
+              {
+                "docs": [
+                  "Rate per second of degradation"
+                ],
+                "name": "locked_profit_degradation",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "docs": [
+            "StrategyType struct"
+          ],
+          "name": "StrategyType",
+          "type": {
+            "kind": "enum",
+            "variants": [
+              {
+                "name": "PortFinanceWithoutLM"
+              },
+              {
+                "name": "PortFinanceWithLM"
+              },
+              {
+                "name": "SolendWithoutLM"
+              },
+              {
+                "name": "Mango"
+              },
+              {
+                "name": "SolendWithLM"
+              },
+              {
+                "name": "ApricotWithoutLM"
+              },
+              {
+                "name": "Francium"
+              },
+              {
+                "name": "Tulip"
+              },
+              {
+                "name": "Vault"
+              },
+              {
+                "name": "Drift"
+              },
+              {
+                "name": "Frakt"
+              },
+              {
+                "name": "Marginfi"
+              }
+            ]
+          }
+        },
+        {
+          "docs": [
+            "Vault struct"
+          ],
+          "name": "Vault",
+          "type": {
+            "fields": [
+              {
+                "docs": [
+                  "The flag, if admin set enable = false, then the user can only withdraw and cannot deposit in the vault."
+                ],
+                "name": "enabled",
+                "type": "u8"
+              },
+              {
+                "docs": [
+                  "Vault nonce, to create vault seeds"
+                ],
+                "name": "bumps",
+                "type": {
+                  "defined": {
+                    "name": "VaultBumps"
+                  }
+                }
+              },
+              {
+                "docs": [
+                  "The total liquidity of the vault, including remaining tokens in token_vault and the liquidity in all strategies."
+                ],
+                "name": "total_amount",
+                "type": "u64"
+              },
+              {
+                "docs": [
+                  "Token account, hold liquidity in vault reserve"
+                ],
+                "name": "token_vault",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Hold lp token of vault, each time rebalance crank is called, vault calculate performance fee and mint corresponding lp token amount to fee_vault. fee_vault is owned by treasury address"
+                ],
+                "name": "fee_vault",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Token mint that vault supports"
+                ],
+                "name": "token_mint",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Lp mint of vault"
+                ],
+                "name": "lp_mint",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "The list of strategy addresses that vault supports, vault can support up to MAX_STRATEGY strategies at the same time."
+                ],
+                "name": "strategies",
+                "type": {
+                  "array": [
+                    "pubkey",
+                    30
+                  ]
+                }
+              },
+              {
+                "docs": [
+                  "The base address to create vault seeds"
+                ],
+                "name": "base",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Admin of vault"
+                ],
+                "name": "admin",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Person who can send the crank. Operator can only send liquidity to strategies that admin defined, and claim reward to account of treasury address"
+                ],
+                "name": "operator",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Stores information for locked profit."
+                ],
+                "name": "locked_profit_tracker",
+                "type": {
+                  "defined": {
+                    "name": "LockedProfitTracker"
+                  }
+                }
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "docs": [
+            "Strategy struct"
+          ],
+          "name": "Strategy",
+          "type": {
+            "fields": [
+              {
+                "docs": [
+                  "Lending pool address, that the strategy will deposit/withdraw balance"
+                ],
+                "name": "reserve",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "The token account, that holds the collateral token"
+                ],
+                "name": "collateral_vault",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "Specify type of strategy"
+                ],
+                "name": "strategy_type",
+                "type": {
+                  "defined": {
+                    "name": "StrategyType"
+                  }
+                }
+              },
+              {
+                "docs": [
+                  "The liquidity in strategy at the time vault deposit/withdraw from a lending protocol"
+                ],
+                "name": "current_liquidity",
+                "type": "u64"
+              },
+              {
+                "docs": [
+                  "Hold some bumps, in case the strategy needs to use other seeds to sign a CPI call."
+                ],
+                "name": "bumps",
+                "type": {
+                  "array": [
+                    "u8",
+                    10
+                  ]
+                }
+              },
+              {
+                "docs": [
+                  "Vault address, that the strategy belongs"
+                ],
+                "name": "vault",
+                "type": "pubkey"
+              },
+              {
+                "docs": [
+                  "If we remove strategy by remove_strategy2 endpoint, this account will be never added again"
+                ],
+                "name": "is_disable",
+                "type": "u8"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "AddLiquidity",
+          "type": {
+            "fields": [
+              {
+                "name": "lp_mint_amount",
+                "type": "u64"
+              },
+              {
+                "name": "token_amount",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "RemoveLiquidity",
+          "type": {
+            "fields": [
+              {
+                "name": "lp_unmint_amount",
+                "type": "u64"
+              },
+              {
+                "name": "token_amount",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "StrategyDeposit",
+          "type": {
+            "fields": [
+              {
+                "name": "strategy_type",
+                "type": {
+                  "defined": {
+                    "name": "StrategyType"
+                  }
+                }
+              },
+              {
+                "name": "token_amount",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "StrategyWithdraw",
+          "type": {
+            "fields": [
+              {
+                "name": "strategy_type",
+                "type": {
+                  "defined": {
+                    "name": "StrategyType"
+                  }
+                }
+              },
+              {
+                "name": "collateral_amount",
+                "type": "u64"
+              },
+              {
+                "name": "estimated_token_amount",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "ClaimReward",
+          "type": {
+            "fields": [
+              {
+                "name": "strategy_type",
+                "type": {
+                  "defined": {
+                    "name": "StrategyType"
+                  }
+                }
+              },
+              {
+                "name": "token_amount",
+                "type": "u64"
+              },
+              {
+                "name": "mint_account",
+                "type": "pubkey"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "PerformanceFee",
+          "type": {
+            "fields": [
+              {
+                "name": "lp_mint_more",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "ReportLoss",
+          "type": {
+            "fields": [
+              {
+                "name": "strategy",
+                "type": "pubkey"
+              },
+              {
+                "name": "loss",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        },
+        {
+          "name": "TotalAmount",
+          "type": {
+            "fields": [
+              {
+                "name": "total_amount",
+                "type": "u64"
+              }
+            ],
+            "kind": "struct"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "program": "24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi",
+      "ixName": "deposit",
+      "args": {
+        "token_amount": "",
+        "minimum_lp_token_amount": "1"
+      },
+      "amountArg": "token_amount",
+      "inputs": {
+        "vault": "3ESUFCnRNgZ7Mn2mPPUMmXYaKU8jpnV9VtA17M7t2mHQ",
+        "token_vault": "C2QoQ111jGHEy5918XkNXQro7gGwC9PKLXd1LqBiYNwA",
+        "lp_mint": "3RpEekjLE5cdcG15YcXJUpxSepemvq2FpmMcgo342BwC",
+        "token_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+      }
+    }
+  ]
+}

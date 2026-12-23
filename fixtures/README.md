@@ -57,9 +57,9 @@ Whirlpool comes from Orca's list of pools, chosen for its wide tick spacing.
 | Fixture                        | Program and instruction                                               | Verdict |     CU | Bytes |
 | ------------------------------ | --------------------------------------------------------------------- | ------- | -----: | ----: |
 | `meteora-damm-v2-swap`         | Meteora DAMM v2 (`cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG`) `swap` | ok      | 31,163 |   872 |
-| `meteora-dlmm-swap`            | Meteora DLMM (`LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo`) `swap`    | ok      | 57,247 |  1038 |
-| `orca-whirlpool-swap`          | Orca Whirlpools (`whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc`) `swap_v2` | ok   | 46,712 |   989 |
-| `orca-whirlpool-swap-slippage` | The same with a minimum out of 1 SOL                                  | fail    | 39,601 |   989 |
+| `meteora-dlmm-swap`            | Meteora DLMM (`LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo`) `swap`    | ok      | 51,701 |  1038 |
+| `orca-whirlpool-swap`          | Orca Whirlpools (`whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc`) `swap_v2` | ok   | 48,484 |   989 |
+| `orca-whirlpool-swap-slippage` | The same with a minimum out of 1 SOL                                  | fail    | 41,373 |   989 |
 
 The failing one shows a program error named from that program's IDL:
 `Step 1 of 1 (swap_v2) failed: AmountOutBelowMinimum: Amount out below minimum threshold` (6036). With a minimum that is
@@ -70,12 +70,12 @@ account of it, and that is what makes Connect add the opening. It accounts for 1
 
 ### What it took
 
-- **Pools that tolerate a price move.** The first DLMM pool had a bin step of 2. Between reading the pool and running
-  the swap, its active bin moved out of the three bin arrays given, and the swap failed with `AccountNotEnoughKeys` on
-  `bin_array`. The fixture now uses a pool with a bin step of 8 and five bin arrays around the active one; DLMM takes
-  them in any order. The Whirlpool fixture uses a tick spacing of 64, so one tick array spans 5632 ticks. Measured from
-  SOL at 94 USDC, the DLMM fixture stays valid within about 13% either way, and the Whirlpool fixture from 36% below to
-  12% above. Past that, the arrays have to be given again.
+- **Pools that tolerate a price move.** A swap names the arrays of bins or ticks it may touch, and fails once the price
+  has left them: DLMM with `AccountNotEnoughKeys` on `bin_array`. The first DLMM pool had a bin step of 2 and lasted
+  minutes. The second had a step of 8 and five bin arrays, enough for 13% either way, and failed when SOL fell from 94
+  to 61 USDC. Since 2026-12-23 the fixture uses a pool with a bin step of 80, whose five arrays hold from 67% below 61
+  USDC to five times above it. The Whirlpool has a tick spacing of 64, so one tick array spans 5632 ticks; its three
+  were given again that day and hold from 44% below to three times above. Past that, the arrays have to be given again.
 - **`swap_v2`, not `swap`, on Whirlpools.** `swap` does not reference the mints, so Connect would not open the
   intermediary's wSOL account and the swap would have nowhere to send its output.
 - **A fixed amount on DAMM v2.** Its amounts are fields of a struct argument (`_params.amount_in`), and `amountArg` takes
@@ -92,12 +92,46 @@ account of it, and that is what makes Connect add the opening. It accounts for 1
 - DLMM `user_token_in` is the account of the funded mint, and `user_token_out` that of the other mint of the pair.
 - DAMM v2 `input_token_account` and `output_token_account`, the same way, with each side's token program.
 
+## Six more programs
+
+Added on 2026-12-23. Same path as the three swaps: the recipe is an IDL and step data, `parseStored` accepts it,
+`simulationRequest` writes the request. The accounts were read from the state of the pool, vault or custody on chain.
+
+| Fixture                 | Program and instruction                                                               | Verdict |      CU | Bytes |
+| ----------------------- | ------------------------------------------------------------------------------------- | ------- | ------: | ----: |
+| `kamino-vault-deposit`  | Kamino Vaults (`KvauGMspG5k6rtzrqqn7WNn3oZdyKqLKwK2XWQ8FLjd`) `deposit`               | ok      | 158,205 |   729 |
+| `jupiter-jlp-buy`       | Jupiter Perps (`PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu`) `add_liquidity2`        | ok      | 138,918 |   758 |
+| `jupiter-lend-deposit`  | Jupiter Lend (`jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9`) `deposit`                | ok      |  76,100 |   995 |
+| `meteora-vault-deposit` | Meteora Vaults (`24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi`) `deposit`             | ok      |  31,915 |   769 |
+| `raydium-clmm-swap`     | Raydium CLMM (`CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK`) `swap_v2`               | ok      |  62,445 |  1150 |
+| `raydium-cpmm-swap`     | Raydium CPMM (`CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C`) `swap_base_input`       | ok      |  40,659 |   903 |
+
+- **Where the IDLs come from.** Kamino Vaults, Jupiter Perps and Meteora Vaults publish theirs on chain. Raydium and
+  Jupiter Lend do not: theirs are from `raydium-io/raydium-idl` and `jup-ag/jupiter-lend`.
+- **What was added to an IDL.** Four of them do not say whose token accounts an instruction takes, so nothing could fill
+  them in for whoever runs the recipe. The recipe's copy of the IDL carries the seeds of an associated token account for
+  these: `user_token_ata` and `user_shares_ata` (Kamino Vaults), `funding_account` and `lp_token_account` (Jupiter
+  Perps), `depositor_token_account` and `recipient_token_account` (Jupiter Lend), `user_token` and `user_lp` (Meteora
+  Vaults). Nothing else in an IDL is changed.
+- **Lookup tables.** `add_liquidity2` takes the six custodies of the pool with their oracles: 1435 bytes, over the 1232
+  limit. With `9xwuyEDMEV6Nyya9o3VQNkFusR1V56ntk3LcPAkPXbAt`, a table that recent JLP transactions on mainnet use, it is
+  758. Who owns that table is not known. Kamino's deposit uses the table its vault names. If a table is closed, the
+  fixture fails and another has to take its place.
+- **How far the price may move.** The Raydium CLMM pool has a tick spacing of 120, so the five tick arrays of the recipe
+  hold from 78% below the price of the day (SOL at 61 USDC) to seven times above it. That costs its 1% fee: the pool
+  with the most liquidity charges 0.04%, but has a tick spacing of 1, and five of its arrays cover 3% of price in all.
+- **Fixed amounts.** `add_liquidity2` takes its amount in a struct, so the step spends exactly 1 USDC, as DAMM v2 does.
+  The other five take the amount delivered.
+- **Limits.** Minimums out are 1, as above. The vault and Jupiter Lend deposits have no minimum of their own, except
+  `minimum_lp_token_amount` of Meteora Vaults. Kamino Vaults has a second instruction with one,
+  `deposit_with_min_shares_out`.
+
 ## Ready recipes
 
-`klend-repay`, `orca-whirlpool-swap`, `meteora-dlmm-swap` and `meteora-damm-v2-swap` each have a `.recipe.json`: the
-recipe in the form the web stores, every account and argument filled in. The builder offers them under "Open a ready
-recipe". Each builds exactly the instructions of its `.sim.json` for the stand-in, and only addresses of the actual
-intermediary for any other (`apps/web/src/features/builder/examples.test.ts`).
+The ten recipes of `/recipes` each have a `.recipe.json`: the recipe in the form the web stores, every account and
+argument filled in. `/build?recipe=<fixture>` opens one in the builder, which offers the first four itself. Each builds
+exactly the instructions of its `.sim.json` for the stand-in, and only addresses of the actual intermediary for any other
+(`apps/web/src/features/builder/examples.test.ts`).
 
 ## The demo failure
 

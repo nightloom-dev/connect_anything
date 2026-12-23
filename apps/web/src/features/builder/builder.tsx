@@ -11,7 +11,7 @@ import { Failure, FetchError, fetchJson, useAct, useAsync, useJson } from '../..
 import { Alert, Button, Card, EmptyState, Input, Spinner, Stepper, Switch, cn, isSolanaAddress, solanaAddressProblem, toast, type StepItem } from '../../ui/index.ts';
 import { AccountsPanel, type AccountGroup, type AccountView } from './AccountsPanel.tsx';
 import { breakable } from './breakable.tsx';
-import { EXAMPLES, exampleOf, loadExample, loadReady } from './examples.ts';
+import { FEATURED, exampleNamed, exampleOf, loadExample, loadReady } from './examples.ts';
 import { ExportTabs } from './ExportPanel.tsx';
 import { Labeled, type KeyPicks } from './FieldInput.tsx';
 import { InstructionPicker, ProgramBar, SkippedInstructions, type InstructionOption } from './InstructionPicker.tsx';
@@ -22,7 +22,7 @@ import { RecipeTray, type TrayStep } from './RecipeTray.tsx';
 import { RemainingAccounts, remainingAnchor } from './RemainingAccounts.tsx';
 import { SimulationPending, SimulationReport, SimulatorOffline } from './SimulateStep.tsx';
 import { StepHeader } from './StepHeader.tsx';
-import { dropImport, forgetRecent, readImport, readRecent, readSession, rememberProgram, saveSession, setStepInUrl, stepInUrl, type Saved } from './storage.ts';
+import { dropImport, forgetRecent, readImport, readRecent, readSession, rememberProgram, saveSession, setStepInUrl, stepInUrl, takeRecipeInUrl, type Saved } from './storage.ts';
 
 /** How the form names the intermediary: it is not known until someone runs the recipe. */
 const WHO = 'the intermediary of whoever runs this';
@@ -90,7 +90,7 @@ function ProgramScreen({ onLoad, onRecipe, heading, hint }: ProgramScreenProps) 
             error={error}
           />
           <ReadyRecipes
-            examples={EXAMPLES}
+            examples={FEATURED}
             loading={ready}
             disabled={working}
             onPick={program => {
@@ -99,7 +99,7 @@ function ProgramScreen({ onLoad, onRecipe, heading, hint }: ProgramScreenProps) 
             }}
           />
           <Examples
-            examples={EXAMPLES}
+            examples={FEATURED}
             loading={example}
             disabled={working}
             onPick={program => {
@@ -704,6 +704,18 @@ export function Builder() {
     const count = opened.steps.length === 1 ? '1 step' : `${opened.steps.length} steps`;
     toast.success('Ready recipe opened', { description: `${count}, every account filled in${replaced ? ', in place of the steps you had' : ''}. Simulate it in step 3.` });
   };
+
+  // /build?recipe=<name>, as the library links to: the ready recipe of that name, once.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    const name = takeRecipeInUrl();
+    if (name === null) return;
+    const example = exampleNamed(name);
+    if (example) loadReady(example).then(onRecipe, (error: Error) => setProblem(error.message));
+    else setProblem('The library has no recipe of that name.');
+  });
 
   // The handed-over recipe is read once: the key goes, and a reload brings back the session instead.
   const announced = useRef(false);

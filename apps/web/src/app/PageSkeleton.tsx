@@ -255,10 +255,32 @@ function AnySkeleton() {
   );
 }
 
+/** /recipes: its heading, then the ten rows of the table, taller than the screen. */
+function RecipesSkeleton() {
+  return (
+    <div className="flex flex-col">
+      <Line line="h-8 sm:h-10" bar="h-5 sm:h-7" className="w-52 sm:w-64" />
+      <div className="mt-4 flex max-w-xl flex-col">
+        <Line line="h-6" className="w-full" />
+        <Line line="h-6" className="w-4/5" />
+      </div>
+      <div className="mt-16 flex flex-col">
+        {Array.from({ length: 10 }, (_, row) => (
+          <div key={row} className="flex h-44 items-start gap-6 border-t border-border py-3.5 md:h-[4.375rem]">
+            <Line className="w-32" />
+            <Line className="w-28" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const SKELETONS: Record<string, (search: URLSearchParams) => ReactNode> = {
   '/kamino': search => <KaminoSkeleton search={search} />,
   '/build': search => <BuildSkeleton search={search} />,
   '/r/:id': () => <SharedSkeleton />,
+  '/recipes': () => <RecipesSkeleton />,
 };
 
 /**

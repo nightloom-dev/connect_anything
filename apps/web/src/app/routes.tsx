@@ -9,6 +9,7 @@ const loadBuilder = () => import('../features/builder/page.tsx');
 const loadKamino = () => import('../features/kamino/page.tsx');
 const loadShared = () => import('../features/run/shared-page.tsx');
 const loadDevStates = () => import('../pages/DevStates.tsx');
+const Recipes = lazy(() => import('../pages/Recipes.tsx'));
 const BuilderPage = lazy(loadBuilder);
 const KaminoPage = lazy(loadKamino);
 const SharedPage = lazy(loadShared);
@@ -46,13 +47,18 @@ export function useWalletPage() {
   return WALLET_PAGES.find(({ path }) => matchRoute(parser, path, location)[0]);
 }
 
-/** The pages that need no wallet: the landing page and the 404. They draw at once, before the wallet code is there. */
+/** The pages that need no wallet: the landing page, the library and the 404. They draw at once, before the wallet code is there. */
 export function PublicRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Switch>
         <Route path="/">
           <Landing />
+        </Route>
+        <Route path="/recipes">
+          <Suspense fallback={<PageSkeleton path="/recipes" />}>
+            <Recipes />
+          </Suspense>
         </Route>
         {OgImage && (
           <Route path="/dev/og">
