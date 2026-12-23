@@ -153,13 +153,15 @@ export function ProofTable({ programs, library = false }: Props) {
 
 /** The same report under 960 px: a program to a block. */
 export function ProofList({ programs, library = false }: Props) {
+  // the landing page's list has a section heading over it, the library's only the page's own
+  const Name = library ? 'h2' : 'h3';
   return (
     <ul className="mt-8 flex flex-col border-t-[1.5px] border-text md:hidden">
       {programs.map(program => (
         <li key={program.programId} className="flex flex-col gap-3 border-b border-border py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-base font-semibold">{program.name}</h3>
+              <Name className="text-base font-semibold">{program.name}</Name>
               <p className="text-sm text-muted">
                 <What program={program} library={library} />
               </p>
