@@ -8,10 +8,10 @@ hackathon.
 
 ## Links
 
-- **Live app:** <!-- FILL: live app URL -->
-- **Demo video:** <!-- FILL: demo video URL (2–4 minutes) -->
-- **Mainnet run of 2026-11-03:** deposit on Base <!-- FILL: Basescan URL of the deposit transaction -->, execution on
-  Solana <!-- FILL: Solscan URL of the transaction that ran the steps -->
+- **Live app:** https://connect-anything-pi.vercel.app
+- **Demo video:** https://youtu.be/vqhZ7E2lM7w (2:11)
+- **Mainnet run of 2026-11-03:** paid from Base,
+  [executed on Solana](https://solscan.io/tx/527YM2v3na5QC3ZiE7vvv8i5L83p2Yp7JZcaCdF1BAbQ272oKnrGqim3HbnTciUggTbE1fV63w9YtRb1mNy3owgC)
 - **Fork measurements:** [fixtures/README.md](fixtures/README.md)
 
 ## Try it in two minutes
@@ -170,8 +170,7 @@ One run with real money, on 2026-11-03, from `/kamino`: 0.786044 USDC paid from 
 repaid on Solana, status `SUCCESS` about 2.5 minutes after the signature. The bridge kept 34% of a payment that small,
 so the run screen now shows what will arrive on Solana before the signature.
 
-- Deposit on Base: <!-- FILL: Basescan URL of the deposit transaction -->
-- Execution on Solana: https://solscan.io/tx/527YM2v3na5QC3ZiE7vvv8i5L83p2Yp7JZcaCdF1BAbQ272oKnrGqim3HbnTciUggTbE1fV63w9YtRb1mNy3owgC
+Execution on Solana: https://solscan.io/tx/527YM2v3na5QC3ZiE7vvv8i5L83p2Yp7JZcaCdF1BAbQ272oKnrGqim3HbnTciUggTbE1fV63w9YtRb1mNy3owgC
 
 ### Against real transactions
 
@@ -405,7 +404,8 @@ the end-to-end tests. The screenshots and Lighthouse run without blocking.
 
 ## Team
 
-<!-- FILL: team members, roles and contacts -->
+- [unwinned](https://github.com/unwinned): the core package, the web app and the docs
+- [Naezo](https://github.com/0xNaezo): the simulator and the web app
 
 ## License
 
