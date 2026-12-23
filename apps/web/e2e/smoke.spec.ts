@@ -107,7 +107,7 @@ test('the header fits a 360 px screen while a wallet connects', async ({ page })
 });
 
 // the wallet fixture puts "E2E Wallet" in the page, for AppKit's modal to list
-test('the header connects a wallet in one click, even before the wallet code is there', { tag: '@mobile' }, async ({ page, wallet: _ }) => {
+test('the header connects a wallet in one click, even before the wallet code is there', { tag: '@mobile' }, async ({ page, wallet: _, isMobile }) => {
   let release = () => {};
   const held = new Promise<void>(resolve => (release = resolve));
   await page.route(WALLET_CODE, async route => {
@@ -119,6 +119,9 @@ test('the header connects a wallet in one click, even before the wallet code is 
   release();
   // AppKit's modal opens by itself once the wallet code is up: no second click on the header. The modal is still growing
   // then, and a click can land on the row that has just moved under it, so the wallet is picked from the keyboard
+  // On a computer WalletConnect joins the list later, and AppKit, which draws its rows without keys, gives it the button
+  // that was the wallet's a moment ago: Enter then opens the QR code. So the list has to be complete first
+  if (!isMobile) await expect(page.getByRole('button', { name: /WalletConnect/ })).toBeVisible();
   await page.getByRole('button', { name: /E2E Wallet/ }).press('Enter');
   await expect(page.getByRole('button', { name: /^Wallet 0x/ })).toBeVisible();
 });
